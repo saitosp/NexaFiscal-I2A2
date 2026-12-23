@@ -4,10 +4,25 @@ Processadores de arquivos para notas fiscais
 import base64
 import xmltodict
 from typing import Dict, Any, Optional
-import pytesseract
-from PIL import Image
 import io
 import os
+import re
+
+try:
+    import defusedxml.ElementTree as DefusedET
+    HAS_DEFUSEDXML = True
+except ImportError:
+    HAS_DEFUSEDXML = False
+
+try:
+    import pytesseract
+except ImportError:
+    pytesseract = None
+
+try:
+    from PIL import Image
+except ImportError:
+    Image = None
 
 try:
     from pdf2image import convert_from_path
@@ -27,23 +42,38 @@ try:
 except ImportError:
     HAS_PYPDFIUM = False
 
+MAX_XML_BYTES = 10 * 1024 * 1024  # 10 MB
+MAX_PDF_OCR_PAGES = 50
+_DTD_RX = re.compile(r"<!\s*(DOCTYPE|ENTITY)\b", re.IGNORECASE)
+
 
 def process_xml(file_path: str) -> Dict[str, Any]:
     """
-    Processa um arquivo XML de NFe
-    
-    Args:
-        file_path: Caminho do arquivo XML
-        
-    Returns:
-        Dicionário com os dados extraídos do XML
+    Processa um arquivo XML de NFe com proteção contra XXE/DTD.
     """
     try:
+        if os.path.getsize(file_path) > MAX_XML_BYTES:
+            return {
+                'success': False,
+                'error': f'Arquivo XML excede o limite seguro de {MAX_XML_BYTES // (1024 * 1024)} MB',
+                'format': 'xml'
+            }
+
         with open(file_path, 'r', encoding='utf-8') as f:
             xml_content = f.read()
-        
-        # Parse XML to dict
-        data = xmltodict.parse(xml_content)
+
+        if _DTD_RX.search(xml_content):
+            return {
+                'success': False,
+                'error': 'XML rejeitado por segurança: declarações DOCTYPE/ENTITY não são permitidas (proteção XXE).',
+                'format': 'xml'
+            }
+
+        if HAS_DEFUSEDXML:
+            DefusedET.fromstring(xml_content.encode('utf-8'))
+
+        # Parse XML to dict com resolução de entidades desabilitada
+        data = xmltodict.parse(xml_content, disable_entities=True)
         
         return {
             'success': True,
@@ -62,14 +92,10 @@ def process_xml(file_path: str) -> Dict[str, Any]:
 def extract_text_from_image(image_path: str) -> str:
     """
     Extrai texto de uma imagem usando OCR
-    
-    Args:
-        image_path: Caminho da imagem
-        
-    Returns:
-        Texto extraído
     """
     try:
+        if Image is None or pytesseract is None:
+            return "Erro ao extrair texto: Pillow/pytesseract não instalados"
         image = Image.open(image_path)
         text = pytesseract.image_to_string(image, lang='por')
         return text
@@ -79,44 +105,31 @@ def extract_text_from_image(image_path: str) -> str:
 
 def extract_text_from_pdf(pdf_path: str) -> str:
     """
-    Extrai texto de um PDF usando OCR ou extração direta
-    Funciona com ou sem Poppler usando pypdfium2 como alternativa
-    
-    Args:
-        pdf_path: Caminho do arquivo PDF
-        
-    Returns:
-        Texto extraído de todas as páginas
+    Extrai texto de um PDF usando extração direta ou OCR limitado a MAX_PDF_OCR_PAGES páginas.
     """
-    # 1. Tenta primeiro extrair texto direto com pdfplumber (não requer Poppler)
     if HAS_PDFPLUMBER:
         try:
             full_text = []
             with pdfplumber.open(pdf_path) as pdf:
-                for i, page in enumerate(pdf.pages):
+                for i, page in enumerate(pdf.pages[:MAX_PDF_OCR_PAGES]):
                     text = page.extract_text() or ""
                     if text.strip():
                         full_text.append(f"--- Página {i+1} ---\n{text}")
             
-            # Se extraiu texto, retorna
             if full_text:
                 return "\n\n".join(full_text)
-        except Exception as e:
+        except Exception:
             pass  # Fallback para OCR
     
-    # 2. Se não tem texto (PDF escaneado), tenta OCR com pypdfium2 (não requer Poppler)
-    if HAS_PYPDFIUM:
+    if HAS_PYPDFIUM and pytesseract is not None:
         try:
             pdf = pdfium.PdfDocument(pdf_path)
             full_text = []
             
-            for i in range(len(pdf)):
+            for i in range(min(len(pdf), MAX_PDF_OCR_PAGES)):
                 page = pdf[i]
-                # Renderiza página como imagem
-                bitmap = page.render(scale=2.0)  # 2x para melhor OCR
+                bitmap = page.render(scale=2.0)
                 pil_image = bitmap.to_pil()
-                
-                # OCR na imagem
                 text = pytesseract.image_to_string(pil_image, lang='por')
                 if text.strip():
                     full_text.append(f"--- Página {i+1} ---\n{text}")

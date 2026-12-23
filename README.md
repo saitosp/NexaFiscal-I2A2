@@ -12,41 +12,36 @@ Sistema autônomo de agentes de IA para processamento e análise de documentos f
 
 ---
 
+> **Aviso de Segurança e Escopo (Protótipo Acadêmico — I2A2):**
+> - **Autenticação da API:** todos os endpoints `/api/*` exigem o cabeçalho `X-API-Key` configurado via `NEXAFISCAL_API_KEY` (copie `.env.example` para `.env`).
+> - **Provedor de IA ativo:** o código utiliza **Groq** (`meta-llama/llama-4-scout-17b-16e-instruct`) para documentos PDF/imagem e chat; arquivos XML são processados localmente sem precisar de `GROQ_API_KEY`.
+> - **Integração SEFAZ:** o armazenamento criptografado (AES-256-GCM com salt único por registro + PBKDF2 600k iterações) e a validação de certificados A1 estão implementados; a sincronização SOAP/manifestação com web services da SEFAZ permanece como *stub* em desenvolvimento.
+> - **Instalação local:** utilize `uv sync` (as dependências são gerenciadas via `pyproject.toml` e `uv.lock`).
+
 ## 📜 Licença
 
 **Este projeto está licenciado sob a [Licença MIT](LICENSE)** - permitindo uso livre, modificação e distribuição.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/downloads/)
-[![Streamlit](https://img.shields.io/badge/Streamlit-1.40+-FF4B4B.svg)](https://streamlit.io)
+[![Streamlit](https://img.shields.io/badge/Streamlit-1.50+-FF4B4B.svg)](https://streamlit.io)
 [![LangGraph](https://img.shields.io/badge/LangGraph-Orchestration-00C9A7.svg)](https://github.com/langchain-ai/langgraph)
 
 ---
 
-## ⚙️ Configuração Rápida para Avaliadores
+## ⚙️ Configuração Rápida
 
-> **Para professores e avaliadores**: Siga este guia rápido para configurar as API keys e testar o sistema.
+### Variáveis de Ambiente (`.env` ou Secrets)
 
-### **Passo 1: Acessar o Painel de Secrets no Replit**
+Copie `.env.example` para `.env` e configure:
 
-1. No Replit, clique em **"Tools"** (🔧) no menu lateral esquerdo
-2. Selecione **"Secrets"** na lista de ferramentas
-3. Ou use o atalho: pressione `Ctrl/Cmd + K` e busque por "Secrets"
-
-### **Passo 2: Adicionar as API Keys**
-
-Você precisa de **pelo menos uma** das chaves de IA abaixo. Recomendamos começar com **Groq** (gratuita e rápida):
-
-| Variável de Ambiente | Obrigatória? | Onde Obter | Observações |
-|---------------------|--------------|------------|-------------|
-| `GROQ_API_KEY` | ✅ **Sim** (pelo menos uma) | [console.groq.com](https://console.groq.com) | **RECOMENDADA** - Gratuita, rápida, excelente para visão computacional |
-| `OPENAI_API_KEY` | 🔄 Opcional | [platform.openai.com](https://platform.openai.com) | Alternativa - Modelos GPT-4 Vision |
-| `ANTHROPIC_API_KEY` | 🔄 Opcional | [console.anthropic.com](https://console.anthropic.com) | Alternativa - Modelos Claude |
-
-**Outras variáveis (já configuradas automaticamente pelo Replit):**
-- `DATABASE_URL` - Criada automaticamente quando você usa PostgreSQL do Replit
-- `SESSION_SECRET` - Pode ser qualquer string aleatória (ex: `minha-chave-secreta-123`)
-- `SEFAZ_CERT_MASTER_KEY` - Opcional, apenas para integração SEFAZ (gere 32+ caracteres aleatórios)
+| Variável de Ambiente | Obrigatória? | Observações |
+|---------------------|--------------|-------------|
+| `GROQ_API_KEY` | ✅ Para PDF/imagem/chat | Obtida em [console.groq.com](https://console.groq.com) (XML funciona offline sem chave) |
+| `NEXAFISCAL_API_KEY` | ✅ Para API FastAPI | Chave secreta exigida no cabeçalho `X-API-Key` em todas as rotas `/api/*` |
+| `DATABASE_URL` | ✅ Para persistência | URL PostgreSQL |
+| `SEFAZ_CERT_MASTER_KEY` | 🔄 Opcional | Obrigatória apenas para cadastrar certificados A1 (mín. 32 caracteres aleatórios) |
+| `NEXAFISCAL_CORS_ORIGINS` | 🔄 Opcional | Origens permitidas separadas por vírgula (padrão: `http://localhost:5000,http://localhost:8501`) |
 
 ### **Passo 3: Como Adicionar uma Secret**
 
