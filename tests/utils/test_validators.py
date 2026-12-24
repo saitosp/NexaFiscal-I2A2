@@ -100,8 +100,5 @@ class TestFormatCPF:
             raise ValueError("Forced error")
 
         # We mock the built-in int function within the utils.validators module scope for this test
-        import builtins
-        original_int = builtins.int
-
-        monkeypatch.setattr("builtins.int", mock_int)
+        monkeypatch.setattr("utils.validators.int", mock_int, raising=False)
         assert validate_nfe_key("35180512345678901234550010000000011000000008") is False

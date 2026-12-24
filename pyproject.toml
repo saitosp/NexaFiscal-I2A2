@@ -1,16 +1,19 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
 [project]
-name = "repl-nix-workspace"
-version = "0.1.0"
-description = "Add your description here"
+name = "nexafiscal-i2a2"
+version = "0.2.1"
+description = "Sistema de Extração e Análise de Documentos Fiscais Brasileiros com IA (Projeto Final I2A2)"
+readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
-    "anthropic>=0.71.0",
     "cryptography>=46.0.3",
+    "defusedxml>=0.7.1",
     "fastapi>=0.120.1",
     "groq>=0.33.0",
     "langgraph>=1.0.1",
-    "langgraph-checkpoint-sqlite>=3.0.0",
-    "openai>=2.6.1",
     "openpyxl>=3.1.5",
     "pandas>=2.3.3",
     "pdf2image>=1.17.0",
@@ -23,14 +26,28 @@ dependencies = [
     "pypdf2>=3.0.1",
     "pypdfium2>=5.0.0",
     "pytesseract>=0.3.13",
-    "pytest<8.0.0",
     "python-dateutil>=2.9.0.post0",
+    "python-dotenv>=1.0.1",
     "python-multipart>=0.0.20",
     "requests>=2.32.5",
-    "signxml>=4.2.0",
     "sqlalchemy>=2.0.44",
     "streamlit>=1.50.0",
     "uvicorn>=0.38.0",
     "xmltodict>=1.0.2",
     "zeep>=4.3.2",
 ]
+
+[project.optional-dependencies]
+dev = [
+    "httpx>=0.27.0",
+    "pytest>=8.0.0",
+]
+
+[tool.setuptools]
+py-modules = ["workflow_graph", "chat_workflow"]
+
+[tool.setuptools.packages.find]
+include = ["agents*", "api*", "database*", "pages*", "services*", "utils*"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]

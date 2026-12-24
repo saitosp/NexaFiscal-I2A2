@@ -10,7 +10,10 @@ from datetime import datetime
 import pandas as pd
 
 
-API_URL = "http://localhost:8000"
+from utils.api_client import get_api_headers, get_api_url
+
+
+API_URL = get_api_url()
 
 
 def render_batch_processing():
@@ -62,7 +65,9 @@ def render_batch_processing():
                             # Upload em lote
                             response = requests.post(
                                 f"{API_URL}/api/batch/upload",
-                                files=files
+                                files=files,
+                                headers=get_api_headers(),
+                                timeout=60,
                             )
                             
                             if response.status_code == 200:
@@ -74,7 +79,9 @@ def render_batch_processing():
                                 
                                 # Inicia processamento
                                 process_response = requests.post(
-                                    f"{API_URL}/api/batch/{batch_id}/process"
+                                    f"{API_URL}/api/batch/{batch_id}/process",
+                                    headers=get_api_headers(),
+                                    timeout=30,
                                 )
                                 
                                 if process_response.status_code == 200:
@@ -107,7 +114,11 @@ def render_batch_processing():
                 auto_refresh = st.checkbox("Auto-refresh (5s)", value=False)
             
             try:
-                response = requests.get(f"{API_URL}/api/batch/{batch_id}/status")
+                response = requests.get(
+                    f"{API_URL}/api/batch/{batch_id}/status",
+                    headers=get_api_headers(),
+                    timeout=15,
+                )
                 
                 if response.status_code == 200:
                     status = response.json()
@@ -159,7 +170,11 @@ def render_batch_processing():
                         # Botão de retry para falhas
                         if status['failed'] > 0:
                             if st.button(f"🔁 Reprocessar {status['failed']} Documentos com Falha"):
-                                retry_response = requests.post(f"{API_URL}/api/batch/{batch_id}/retry")
+                                retry_response = requests.post(
+                                    f"{API_URL}/api/batch/{batch_id}/retry",
+                                    headers=get_api_headers(),
+                                    timeout=15,
+                                )
                                 if retry_response.status_code == 200:
                                     st.success(f"✅ {retry_response.json()['retried_count']} documentos resetados")
                                     time.sleep(1)
@@ -184,7 +199,12 @@ def render_batch_processing():
         st.subheader("Histórico de Todos os Lotes")
         
         try:
-            response = requests.get(f"{API_URL}/api/batches", params={'limit': 50})
+            response = requests.get(
+                f"{API_URL}/api/batches",
+                params={'limit': 50},
+                headers=get_api_headers(),
+                timeout=15,
+            )
             
             if response.status_code == 200:
                 batches = response.json()

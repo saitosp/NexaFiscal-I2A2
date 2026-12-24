@@ -3,8 +3,7 @@ Agente de Extração - Extrai dados estruturados de notas fiscais
 """
 import os
 import json
-from groq import Groq
-from typing import Dict, Any
+from typing import Dict, Any, Optional
 import xmltodict
 from utils.tax_config_loader import get_tax_config, get_enabled_tax_ids
 
@@ -15,13 +14,18 @@ class ExtractionAgent:
     """
     
     def __init__(self):
-        api_key = os.environ.get("GROQ_API_KEY")
-        if not api_key:
-            raise ValueError("GROQ_API_KEY não configurada. Configure a chave de API do Groq nas variáveis de ambiente.")
-        
-        self.client = Groq(api_key=api_key)
-        # Usando Llama 4 Scout (modelo mais recente)
-        self.model = "meta-llama/llama-4-scout-17b-16e-instruct"
+        self._client: Optional[Any] = None
+        self.model = os.getenv("GROQ_MODEL", "meta-llama/llama-4-scout-17b-16e-instruct")
+
+    @property
+    def client(self):
+        if self._client is None:
+            api_key = os.environ.get("GROQ_API_KEY")
+            if not api_key:
+                raise ValueError("GROQ_API_KEY não configurada. Configure a chave de API do Groq para documentos visuais (PDF/imagem).")
+            from groq import Groq
+            self._client = Groq(api_key=api_key)
+        return self._client
     
     def extract(self, state: Dict[str, Any]) -> Dict[str, Any]:
         """

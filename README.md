@@ -12,97 +12,57 @@ Sistema autônomo de agentes de IA para processamento e análise de documentos f
 
 ---
 
+> **Aviso de Segurança e Escopo (Protótipo Acadêmico — I2A2):**
+> - **Autenticação da API:** todos os endpoints `/api/*` exigem o cabeçalho `X-API-Key` configurado via `NEXAFISCAL_API_KEY` (copie `.env.example` para `.env`).
+> - **Provedor de IA ativo:** o código utiliza **Groq** (`meta-llama/llama-4-scout-17b-16e-instruct`) para documentos PDF/imagem e chat; arquivos XML são processados localmente sem precisar de `GROQ_API_KEY`.
+> - **Integração SEFAZ:** o armazenamento criptografado (AES-256-GCM com salt único por registro + PBKDF2 600k iterações) e a validação de certificados A1 estão implementados; a sincronização SOAP/manifestação com web services da SEFAZ permanece como *stub* em desenvolvimento.
+> - **Instalação local:** utilize `uv sync` (as dependências são gerenciadas via `pyproject.toml` e `uv.lock`).
+
 ## 📜 Licença
 
 **Este projeto está licenciado sob a [Licença MIT](LICENSE)** - permitindo uso livre, modificação e distribuição.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/downloads/)
-[![Streamlit](https://img.shields.io/badge/Streamlit-1.40+-FF4B4B.svg)](https://streamlit.io)
+[![Streamlit](https://img.shields.io/badge/Streamlit-1.50+-FF4B4B.svg)](https://streamlit.io)
 [![LangGraph](https://img.shields.io/badge/LangGraph-Orchestration-00C9A7.svg)](https://github.com/langchain-ai/langgraph)
 
 ---
 
-## ⚙️ Configuração Rápida para Avaliadores
+## ⚙️ Configuração Rápida (Teste em 2 Minutos)
 
-> **Para professores e avaliadores**: Siga este guia rápido para configurar as API keys e testar o sistema.
+O NexaFiscal carrega automaticamente o arquivo `.env` na raiz do projeto (Linux, macOS e Windows) e cria o banco de dados **SQLite** automaticamente na primeira execução.
 
-### **Passo 1: Acessar o Painel de Secrets no Replit**
+### Variáveis de Ambiente (`.env`)
 
-1. No Replit, clique em **"Tools"** (🔧) no menu lateral esquerdo
-2. Selecione **"Secrets"** na lista de ferramentas
-3. Ou use o atalho: pressione `Ctrl/Cmd + K` e busque por "Secrets"
+Copie `.env.example` para `.env` e configure:
 
-### **Passo 2: Adicionar as API Keys**
+| Variável de Ambiente | Obrigatória? | Observações |
+|---------------------|--------------|-------------|
+| `DATABASE_URL` | ✅ Padrão já pronto | Já vem configurado como `sqlite:///nexafiscal.db` no `.env.example` (para produção, use PostgreSQL) |
+| `NEXAFISCAL_API_KEY` | ✅ Para API FastAPI | Defina uma chave aleatória forte (enviada automaticamente pelo frontend Streamlit no cabeçalho `X-API-Key`) |
+| `GROQ_API_KEY` | 🔄 Apenas PDF/imagem/chat | Obtida gratuitamente em [console.groq.com](https://console.groq.com). **Arquivos XML funcionam 100% offline sem chave!** |
+| `NEXAFISCAL_API_URL` | 🔄 Opcional | URL do backend FastAPI usada pelo Streamlit (padrão: `http://localhost:8000`) |
+| `NEXAFISCAL_CORS_ORIGINS` | 🔄 Opcional | Origens permitidas separadas por vírgula (padrão: `http://localhost:5000,http://localhost:8501`) |
+| `SEFAZ_CERT_MASTER_KEY` | 🔄 Opcional | Necessária apenas para cadastrar certificados A1 na aba SEFAZ (mín. 32 caracteres aleatórios) |
 
-Você precisa de **pelo menos uma** das chaves de IA abaixo. Recomendamos começar com **Groq** (gratuita e rápida):
+### Obter uma `GROQ_API_KEY` Gratuita *(opcional — somente para PDF, imagens e chat)*
 
-| Variável de Ambiente | Obrigatória? | Onde Obter | Observações |
-|---------------------|--------------|------------|-------------|
-| `GROQ_API_KEY` | ✅ **Sim** (pelo menos uma) | [console.groq.com](https://console.groq.com) | **RECOMENDADA** - Gratuita, rápida, excelente para visão computacional |
-| `OPENAI_API_KEY` | 🔄 Opcional | [platform.openai.com](https://platform.openai.com) | Alternativa - Modelos GPT-4 Vision |
-| `ANTHROPIC_API_KEY` | 🔄 Opcional | [console.anthropic.com](https://console.anthropic.com) | Alternativa - Modelos Claude |
+1. Acesse [console.groq.com](https://console.groq.com) e crie uma conta gratuita
+2. No menu lateral, clique em **"API Keys"** → **"Create API Key"**
+3. Copie a chave gerada e cole na linha `GROQ_API_KEY=...` do seu arquivo `.env`
 
-**Outras variáveis (já configuradas automaticamente pelo Replit):**
-- `DATABASE_URL` - Criada automaticamente quando você usa PostgreSQL do Replit
-- `SESSION_SECRET` - Pode ser qualquer string aleatória (ex: `minha-chave-secreta-123`)
-- `SEFAZ_CERT_MASTER_KEY` - Opcional, apenas para integração SEFAZ (gere 32+ caracteres aleatórios)
+### 🧪 Arquivo de Teste Pronto
+O repositório inclui uma nota fiscal XML 100% fictícia em `examples/nfe_exemplo_ficticio.xml` para você testar upload, extração, validação e dashboard imediatamente — **sem precisar de nota fiscal real nem de `GROQ_API_KEY`**.
 
-### **Passo 3: Como Adicionar uma Secret**
-
-1. No painel de Secrets, clique em **"+ New Secret"**
-2. Em **"Key"**, digite o nome da variável (ex: `GROQ_API_KEY`)
-3. Em **"Value"**, cole a chave que você obteve no site
-4. Clique em **"Add Secret"**
-5. Repita para outras API keys, se necessário
-
-### **Passo 4: Obter a API Key da Groq (Gratuita)**
-
-1. Acesse [console.groq.com](https://console.groq.com)
-2. Faça login ou crie uma conta (gratuita)
-3. No menu lateral, clique em **"API Keys"**
-4. Clique em **"Create API Key"**
-5. Copie a chave gerada
-6. Cole no painel de Secrets do Replit como `GROQ_API_KEY`
-
-### **Passo 5: Reiniciar o Servidor**
-
-Após adicionar as API keys:
-
-1. No Replit, vá para a aba **"Tools"** → **"Stop"** (ou pressione o botão Stop ⏹️)
-2. Clique em **"Run"** (▶️) novamente para reiniciar com as novas configurações
-3. Aguarde o servidor iniciar (aparecerá "You can now view your Streamlit app in your browser")
-
-### **Passo 6: Testar o Sistema**
-
-1. Acesse a aplicação (o Replit abrirá automaticamente em uma nova aba)
-2. Faça upload de uma nota fiscal de teste (XML, PDF ou imagem)
-3. Clique em **"🚀 Processar"**
-4. Se aparecer a extração de dados, está funcionando! ✅
-
-### **🚨 Solução de Problemas**
+### 🚨 Solução de Problemas Comuns
 
 | Problema | Solução |
 |----------|---------|
-| Erro "API key not found" | Verifique se adicionou `GROQ_API_KEY` corretamente nas Secrets |
-| Servidor não inicia | Reinicie completamente: Stop → Run |
-| Extração não funciona | Confirme que a API key está válida no [console.groq.com](https://console.groq.com) |
-| Erro de banco de dados | O PostgreSQL será criado automaticamente na primeira execução |
-
-### **💡 Dicas para Avaliação**
-
-- **Upload de Teste**: Use arquivos XML de NFe, NFCe ou SAT para melhor resultado
-- **Dashboard**: Acesse "📈 Dashboard de Análise" para ver gráficos e estatísticas
-- **Chat**: Experimente o "💬 Chat Inteligente" para fazer perguntas sobre documentos
-- **Configuração de Impostos**: Teste adicionar um novo imposto em "⚙️ Configuração de Impostos"
-- **Processamento em Lote**: Envie múltiplos arquivos em "📦 Processamento em Lote"
-
-### **📞 Suporte**
-
-Se encontrar dificuldades técnicas durante a avaliação, verifique:
-1. Se todas as secrets foram adicionadas corretamente
-2. Se o servidor foi reiniciado após adicionar as secrets
-3. Se a API key da Groq ainda está válida (elas não expiram, mas podem ser revogadas)
+| Erro `401` ou `503` nas abas Chat / Lote / SEFAZ | Confirme que `NEXAFISCAL_API_KEY` está preenchida no `.env` e que **ambos** os servidores (FastAPI e Streamlit) foram reiniciados |
+| Erro `GROQ_API_KEY não configurada` ao subir PDF/imagem | Preencha `GROQ_API_KEY` no `.env` (ou teste com `examples/nfe_exemplo_ficticio.xml`, que não usa IA externa) |
+| Erro de conexão com `localhost:8000` | Verifique se o Terminal 1 (FastAPI/Uvicorn) está em execução |
+| Erro de conexão com PostgreSQL | Deixe `DATABASE_URL=sqlite:///nexafiscal.db` no `.env` para testes locais sem precisar instalar PostgreSQL |
 
 ---
 
@@ -210,86 +170,100 @@ O projeto implementa os seguintes temas abordados no curso:
 - **Plotly**: Gráficos e visualizações interativas
 - **Pandas**: Manipulação e análise de dados tabulares
 
-### **IA & Machine Learning**
-- **Groq API**: Modelos multimodais (Llama 4 Scout) para visão computacional
-- **LangChain**: Framework para construção de agentes
-- **OpenAI API**: Suporte para modelos GPT (opcional)
-- **Anthropic Claude**: Suporte para modelos Claude (opcional)
+### **IA & Orquestração**
+- **Groq API**: Modelos multimodais (`meta-llama/llama-4-scout-17b-16e-instruct`) para documentos PDF/imagem e chat (arquivos XML funcionam offline sem `GROQ_API_KEY`)
+- **LangGraph**: Orquestração de fluxos de agentes
 
 ### **Processamento de Documentos**
-- **pytesseract**: OCR para extração de texto de imagens
-- **pdf2image**: Conversão de PDFs para imagens
-- **xmltodict**: Parsing de arquivos XML fiscais
-- **pdfplumber**: Extração de dados de PDFs
-- **Pillow**: Processamento de imagens
+- **xmltodict + defusedxml**: Parsing seguro de arquivos XML fiscais com proteção contra XXE
+- **pdfplumber / pypdfium2 / pdf2image**: Leitura e renderização de PDFs
+- **pytesseract + Pillow**: OCR para extração de texto de imagens e PDFs escaneados
 
 ### **Fiscal & Compliance**
-- **pycpfcnpj**: Validação de CNPJ e CPF brasileiros
-- **cryptography**: Criptografia de certificados digitais
-- **signxml**: Assinatura digital de manifestações SEFAZ
-- **zeep**: Cliente SOAP para comunicação com webservices SEFAZ
+- **pycpfcnpj**: Validação de CNPJ, CPF e chaves de acesso brasileiras
+- **cryptography**: Criptografia AES-256-GCM e PBKDF2-HMAC-SHA256 para certificados digitais A1
+- **zeep**: Cliente SOAP base para futura integração completa com webservices SEFAZ *(atualmente em stub)*
 
 ---
 
 ## 📦 Instalação e Execução
 
 ### **Pré-requisitos**
-- Python 3.11+
-- PostgreSQL (ou usar o banco Replit)
-- Tesseract OCR instalado no sistema
-- Poppler (para conversão de PDFs)
+- **Python 3.11+** (recomendado usar [uv](https://docs.astral.sh/uv/getting-started/installation/), ou `pip` padrão)
+- **SQLite** (já embutido no Python — pronto para uso local) ou **PostgreSQL** (recomendado para produção)
+- **Tesseract OCR** *(opcional — necessário apenas para PDFs escaneados e imagens; arquivos XML não exigem)*
 
 ### **1. Clone o Repositório**
 ```bash
-git clone <url-do-repositorio>
-cd nexafiscal
+git clone https://github.com/saitosp/NexaFiscal-I2A2.git
+cd NexaFiscal-I2A2
 ```
 
 ### **2. Instale as Dependências**
+
+**Opção A — com `uv` (recomendado):**
 ```bash
+uv sync --extra dev
+# Linux / macOS:
+source .venv/bin/activate
+# Windows (PowerShell):
+# .venv\Scripts\Activate.ps1
+```
+
+**Opção B — com `pip` padrão:**
+```bash
+python -m venv .venv
+# Linux / macOS:
+source .venv/bin/activate
+# Windows (PowerShell):
+# .venv\Scripts\Activate.ps1
+
 pip install -r requirements.txt
+# Necessário apenas para os testes automatizados (passo 5):
+pip install pytest httpx
 ```
 
-### **3. Configure Variáveis de Ambiente**
-Crie um arquivo `.env` ou configure as secrets no Replit:
-
+### **3. Crie o Arquivo `.env`**
+Copie o modelo `.env.example` para `.env`:
 ```bash
-# Banco de Dados
-DATABASE_URL=postgresql://user:password@host:port/database
-
-# APIs de IA (escolha pelo menos uma)
-GROQ_API_KEY=sua_chave_groq
-OPENAI_API_KEY=sua_chave_openai (opcional)
-ANTHROPIC_API_KEY=sua_chave_anthropic (opcional)
-
-# Segurança SEFAZ
-SEFAZ_CERT_MASTER_KEY=chave_aleatoria_32_caracteres_minimo
-
-# Sessão
-SESSION_SECRET=chave_aleatoria_para_sessoes
+# Linux / macOS:
+cp .env.example .env
+# Windows (PowerShell):
+# Copy-Item .env.example .env
 ```
 
-### **4. Inicialize o Banco de Dados**
+Abra o `.env` e preencha pelo menos `NEXAFISCAL_API_KEY` (com qualquer texto aleatório forte). O `DATABASE_URL` já vem configurado para SQLite local (`sqlite:///nexafiscal.db`) e o banco de dados é criado automaticamente na primeira execução:
+
+```dotenv
+DATABASE_URL=sqlite:///nexafiscal.db
+NEXAFISCAL_API_KEY=troque-por-uma-chave-aleatoria-forte
+GROQ_API_KEY=  # opcional se for testar apenas arquivos XML
+```
+
+### **4. Execute a Aplicação (em 2 terminais com a `.venv` ativada)**
+
+**Terminal 1 — Backend (FastAPI):**
 ```bash
-# O banco será criado automaticamente na primeira execução
-# Para PostgreSQL local, certifique-se de que o serviço está rodando
+python -m uvicorn api.main:app --host 127.0.0.1 --port 8000
 ```
 
-### **5. Execute a Aplicação**
-
-**Frontend (Streamlit):**
+**Terminal 2 — Frontend (Streamlit):**
 ```bash
 streamlit run app.py --server.port 5000
 ```
 
-**Backend (FastAPI):**
-```bash
-python -m uvicorn api.main:app --host 0.0.0.0 --port 8000
-```
+**Acesse no navegador:**
+- **Interface Web (Streamlit):** http://localhost:5000
+  - Para testar em segundos, envie o arquivo fictício `examples/nfe_exemplo_ficticio.xml` na aba **Upload** (ou em **Processamento em Lote**).
+- **Documentação da API (Swagger):** http://localhost:8000/docs *(use o cabeçalho `X-API-Key` definido no `.env`)*
 
-**Acesse:**
-- Frontend: http://localhost:5000
-- API Docs: http://localhost:8000/docs
+### **5. Executar Testes Automatizados**
+```bash
+# Linux / macOS:
+DATABASE_URL="sqlite:///:memory:" pytest -v
+# Windows (PowerShell):
+# $env:DATABASE_URL="sqlite:///:memory:"; pytest -v
+```
 
 ---
 
@@ -312,7 +286,7 @@ python -m uvicorn api.main:app --host 0.0.0.0 --port 8000
                              ▼
 ┌─────────────────────────────────────────────────────────────────┐
 │                    AGENTE DE EXTRAÇÃO                            │
-│   • XML: Parse direto com xmltodict                             │
+│   • XML: Parse seguro com defusedxml + xmltodict                │
 │   • PDF/Imagem: OCR + Visão Computacional (Groq)                │
 │   • Extrai: Emitente, Destinatário, Itens, Impostos, CST        │
 └────────────────────────────┬────────────────────────────────────┘
@@ -336,14 +310,13 @@ python -m uvicorn api.main:app --host 0.0.0.0 --port 8000
                              ▼
 ┌─────────────────────────────────────────────────────────────────┐
 │                   PERSISTÊNCIA NO BANCO                          │
-│              PostgreSQL + Dashboard + Exportação                 │
+│          SQLite / PostgreSQL + Dashboard + Exportação            │
 └─────────────────────────────────────────────────────────────────┘
 ```
 
 ### **Arquitetura de Agentes**
 
 - **LangGraph Workflow**: Orquestração do fluxo entre agentes
-- **Checkpoints SQLite**: Persistência de estado do workflow
 - **Padrão Supervisor + Crítico**: Chat inteligente com validação de escopo
 - **Modularidade**: Cada agente é independente e plugável
 
@@ -352,22 +325,24 @@ python -m uvicorn api.main:app --host 0.0.0.0 --port 8000
 ## 📁 Estrutura do Repositório
 
 ```
-nexafiscal/
+NexaFiscal-I2A2/
 │
-├── Projeto Final - Artefatos/     # 🎓 Artefatos de Entrega Acadêmica
-│   ├── README.md                  # Instruções de entrega
-│   └── .gitkeep                   # Mantém a pasta vazia no Git
+├── examples/                      # 🧪 Arquivos fictícios para teste rápido
+│   └── nfe_exemplo_ficticio.xml   # NFe sintética (sem valor fiscal)
 │
 ├── agents/                        # 🤖 Agentes de IA
 │   ├── classification_agent.py    # Classificação de documentos
 │   ├── extraction_agent.py        # Extração de dados
 │   ├── validation_agent.py        # Validação fiscal
 │   ├── analysis_agent.py          # Análise e insights
-│   └── integration_agent.py       # Integração SEFAZ
+│   ├── integration_agent.py       # Integração SEFAZ
+│   ├── orchestrator_agent.py      # Orquestrador do chat
+│   └── critic_agent.py            # Crítico de respostas do chat
 │
 ├── api/                           # 🌐 FastAPI Backend
-│   ├── main.py                    # Aplicação principal
-│   └── routes/                    # Rotas da API
+│   ├── main.py                    # Aplicação principal e rotas REST
+│   ├── security.py                # Autenticação X-API-Key, CORS e sanitização de uploads
+│   └── schemas.py                 # Modelos Pydantic de entrada/saída
 │
 ├── pages/                         # 📄 Páginas Streamlit
 │   ├── dashboard.py               # Dashboard de análises
@@ -381,28 +356,34 @@ nexafiscal/
 │   ├── document_service.py        # Gerenciamento de documentos
 │   ├── analysis_service.py        # Análises fiscais
 │   ├── batch_service.py           # Gerenciamento de lotes
-│   └── sefaz_service.py           # Comunicação SEFAZ
+│   └── sefaz_service.py           # Certificados A1 (AES-256-GCM) e stub SEFAZ
 │
 ├── database/                      # 💾 Camada de Dados
 │   ├── models.py                  # Modelos SQLAlchemy
 │   ├── repository.py              # Repositório de dados
-│   └── connection.py              # Conexão PostgreSQL
+│   └── session.py                 # Engine SQLite/PostgreSQL e init_db()
 │
 ├── utils/                         # 🔧 Utilitários
+│   ├── api_client.py              # Helper compartilhado (URL + X-API-Key)
+│   ├── file_processor.py          # Leitura segura de XML/PDF/imagem
 │   ├── tax_config_loader.py       # Carregador de configuração de impostos
 │   ├── table_processor.py         # Processamento de tabelas
-│   └── validators.py              # Validadores fiscais
+│   └── validators.py              # Validadores fiscais (CNPJ, CPF, chave NFe)
 │
 ├── config/                        # ⚙️ Configurações
 │   └── tax_config.json            # Configuração dinâmica de impostos
 │
+├── tests/                         # ✅ Testes Automatizados
+│   └── test_security_and_core.py  # Testes de segurança, XML e API
+│
 ├── workflow_graph.py              # 🔄 LangGraph Workflow
 ├── app.py                         # 🎨 Interface Streamlit Principal
-├── requirements.txt               # 📋 Dependências Python
+├── .env.example                   # 🔐 Modelo de variáveis de ambiente
+├── pyproject.toml                 # 📦 Configuração do projeto e dependências (uv)
+├── uv.lock                        # 🔒 Lockfile reproduzível
+├── requirements.txt               # 📋 Dependências para instalação com pip
 ├── LICENSE                        # 📜 Licença MIT
-├── README.md                      # 📖 Este arquivo
-└── replit.md                      # 🔧 Documentação técnica do projeto
-
+└── README.md                      # 📖 Este arquivo
 ```
 
 ---

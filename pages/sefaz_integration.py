@@ -10,7 +10,13 @@ import pandas as pd
 import os
 
 
-API_URL = "http://localhost:8000"
+from utils.api_client import get_api_headers, get_api_url
+
+API_URL = get_api_url()
+
+
+def _api_headers() -> dict:
+    return get_api_headers()
 
 
 def render_sefaz_integration():
@@ -26,13 +32,12 @@ def render_sefaz_integration():
         ⚠️ **Chave de Criptografia Não Configurada**
         
         Para usar a integração SEFAZ, é necessário configurar a variável de ambiente 
-        `SEFAZ_CERT_MASTER_KEY` nos Secrets do Replit.
+        `SEFAZ_CERT_MASTER_KEY` no seu arquivo `.env` (ou nas variáveis de ambiente do servidor).
         
         **Passos:**
-        1. Vá em Tools → Secrets no Replit
-        2. Adicione uma nova secret: `SEFAZ_CERT_MASTER_KEY`
-        3. Use uma chave forte (mínimo 32 caracteres aleatórios)
-        4. Reinicie a aplicação
+        1. Abra o arquivo `.env` na raiz do projeto (baseado em `.env.example`)
+        2. Defina `SEFAZ_CERT_MASTER_KEY` com uma chave forte (mínimo 32 caracteres aleatórios)
+        3. Reinicie a aplicação (FastAPI e Streamlit)
         
         Esta chave é usada para criptografar os certificados digitais no banco de dados.
         """)
@@ -91,7 +96,7 @@ def render_sefaz_integration():
                                 'file': (cert_file.name, cert_file.getvalue(), 'application/x-pkcs12')
                             }
                             
-                            params = {
+                            form_data = {
                                 'password': cert_password,
                                 'name': cert_name,
                                 'environment': cert_environment
@@ -100,7 +105,9 @@ def render_sefaz_integration():
                             response = requests.post(
                                 f"{API_URL}/api/sefaz/certificates",
                                 files=files,
-                                params=params
+                                data=form_data,
+                                headers=_api_headers(),
+                                timeout=30,
                             )
                             
                             if response.status_code == 200:
@@ -129,7 +136,7 @@ def render_sefaz_integration():
         st.subheader("Certificados Cadastrados")
         
         try:
-            response = requests.get(f"{API_URL}/api/sefaz/certificates")
+            response = requests.get(f"{API_URL}/api/sefaz/certificates", headers=_api_headers(), timeout=15)
             
             if response.status_code == 200:
                 certificates = response.json()
@@ -170,7 +177,9 @@ def render_sefaz_integration():
                                         try:
                                             test_response = requests.post(
                                                 f"{API_URL}/api/sefaz/certificates/{cert['id']}/test",
-                                                params={'password': test_password}
+                                                json={'password': test_password},
+                                                headers=_api_headers(),
+                                                timeout=15,
                                             )
                                             
                                             if test_response.status_code == 200:
@@ -194,7 +203,9 @@ def render_sefaz_integration():
                                 if st.button(f"🗑️ Remover", key=f"delete_{cert['id']}", type="secondary"):
                                     try:
                                         delete_response = requests.delete(
-                                            f"{API_URL}/api/sefaz/certificates/{cert['id']}"
+                                            f"{API_URL}/api/sefaz/certificates/{cert['id']}",
+                                            headers=_api_headers(),
+                                            timeout=15,
                                         )
                                         
                                         if delete_response.status_code == 200:
@@ -226,7 +237,11 @@ def render_sefaz_integration():
         
         try:
             # Lista certificados disponíveis
-            cert_response = requests.get(f"{API_URL}/api/sefaz/certificates")
+            cert_response = requests.get(
+                f"{API_URL}/api/sefaz/certificates",
+                headers=_api_headers(),
+                timeout=15,
+            )
             
             if cert_response.status_code == 200:
                 certificates = cert_response.json()
@@ -280,13 +295,15 @@ def render_sefaz_integration():
                                     try:
                                         sync_response = requests.post(
                                             f"{API_URL}/api/sefaz/sync",
-                                            params={
+                                            json={
                                                 'credential_id': selected_cert_id,
                                                 'password': sync_password,
                                                 'cnpj': sync_cnpj,
                                                 'uf': sync_uf,
                                                 'environment': sync_env
-                                            }
+                                            },
+                                            headers=_api_headers(),
+                                            timeout=30,
                                         )
                                         
                                         if sync_response.status_code == 200:

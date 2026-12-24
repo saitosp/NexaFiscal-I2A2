@@ -38,19 +38,35 @@ class DocumentService:
             emitente = extracted_data.get('emitente', {})
             destinatario = extracted_data.get('destinatario', {})
             totais = extracted_data.get('totais', {})
-            info_adicional = extracted_data.get('info_adicional', {})
+            impostos = extracted_data.get('impostos', {})
+            info_adicional = (
+                extracted_data.get('informacoes_adicionais')
+                or extracted_data.get('info_adicional')
+                or {}
+            )
             
             issue_date = None
-            if info_adicional.get('data_emissao'):
+            raw_date = info_adicional.get('data_emissao')
+            if raw_date:
                 try:
-                    issue_date = datetime.fromisoformat(info_adicional['data_emissao'])
-                except:
+                    issue_date = datetime.fromisoformat(str(raw_date).replace('Z', '+00:00'))
+                except ValueError:
                     pass
+
+            raw_tax_total = totais.get('total_impostos')
+            if raw_tax_total is None and isinstance(impostos, dict) and impostos:
+                numeric_taxes = []
+                for v in impostos.values():
+                    try:
+                        numeric_taxes.append(float(v))
+                    except (TypeError, ValueError):
+                        continue
+                raw_tax_total = sum(numeric_taxes) if numeric_taxes else None
             
             document_data = {
                 'filename': result.get('filename', ''),
                 'file_path': result.get('file_path', ''),
-                'file_type': classification.get('file_type', ''),
+                'file_type': classification.get('file_format') or classification.get('file_type', ''),
                 'document_type': classification.get('document_type', ''),
                 'document_number': info_adicional.get('numero', ''),
                 'access_key': info_adicional.get('chave_acesso', ''),
@@ -59,8 +75,8 @@ class DocumentService:
                 'recipient_cnpj': destinatario.get('cnpj', ''),
                 'recipient_cpf': destinatario.get('cpf', ''),
                 'recipient_name': destinatario.get('nome', ''),
-                'total_value': float(totais.get('valor_total', 0)) if totais.get('valor_total') else None,
-                'tax_total': float(totais.get('total_impostos', 0)) if totais.get('total_impostos') else None,
+                'total_value': float(totais.get('valor_total', 0)) if totais.get('valor_total') is not None else None,
+                'tax_total': float(raw_tax_total) if raw_tax_total is not None else None,
                 'issue_date': issue_date,
                 'extracted_data': extracted_data,
                 'classification_data': classification,
