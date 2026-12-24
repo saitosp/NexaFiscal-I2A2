@@ -265,6 +265,25 @@ DATABASE_URL="sqlite:///:memory:" pytest -v
 # $env:DATABASE_URL="sqlite:///:memory:"; pytest -v
 ```
 
+### **6. Testes Pendentes: PDF e Imagem**
+
+> ⚠️ O processamento de PDF e imagem está implementado, mas **ainda não tem testes automatizados nem foi validado de ponta a ponta**. Os testes atuais cobrem o fluxo de XML, a segurança, a API e os validadores.
+
+**Pré-requisitos para testar:**
+- `GROQ_API_KEY` preenchida no `.env` (classificação e extração por IA).
+- Tesseract OCR com o idioma português (`por`), para imagens e PDFs escaneados. No Debian/Ubuntu: `sudo apt install tesseract-ocr tesseract-ocr-por`.
+- Poppler *(opcional)*: usado apenas como alternativa quando os outros métodos de leitura de PDF falham.
+
+**O que falta testar:**
+- [ ] PDF com texto selecionável (leitura direta com `pdfplumber`, sem OCR)
+- [ ] PDF escaneado (OCR com `pypdfium2` + Tesseract)
+- [ ] PDF com várias páginas, incluindo o limite de páginas lidas
+- [ ] Imagens JPG, JPEG e PNG (OCR + análise visual pela IA)
+- [ ] Mensagens de erro sem `GROQ_API_KEY` e sem Tesseract ou o idioma `por`
+- [ ] Arquivos fictícios de PDF e imagem em `examples/`, para reproduzir os testes
+
+Use somente documentos fictícios: o texto e a imagem da nota são enviados à API da Groq.
+
 ---
 
 ## 🏗️ Arquitetura do Sistema
