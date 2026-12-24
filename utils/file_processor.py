@@ -89,18 +89,37 @@ def process_xml(file_path: str) -> Dict[str, Any]:
         }
 
 
+class OCRError(RuntimeError):
+    """Falha ao executar o OCR (dependência ausente, idioma não instalado ou imagem inválida)."""
+
+
 def extract_text_from_image(image_path: str) -> str:
     """
     Extrai texto de uma imagem usando OCR
+
+    Raises:
+        OCRError: Se o OCR não puder ser executado. Uma imagem sem texto não é erro:
+            nesse caso, retorna string vazia.
     """
+    if Image is None or pytesseract is None:
+        raise OCRError("Pillow/pytesseract não instalados. Instale as dependências do projeto.")
     try:
-        if Image is None or pytesseract is None:
-            return "Erro ao extrair texto: Pillow/pytesseract não instalados"
-        image = Image.open(image_path)
-        text = pytesseract.image_to_string(image, lang='por')
-        return text
+        with Image.open(image_path) as image:
+            return pytesseract.image_to_string(image, lang='por')
+    except pytesseract.TesseractNotFoundError as e:
+        raise OCRError(
+            "Tesseract OCR não encontrado. Instale o Tesseract com o idioma português (por) "
+            "e verifique se ele está no PATH."
+        ) from e
+    except pytesseract.TesseractError as e:
+        if 'por.traineddata' in str(e) or "language 'por'" in str(e):
+            raise OCRError(
+                "Idioma português (por) não instalado no Tesseract OCR. "
+                "Instale o pacote de idioma 'por'."
+            ) from e
+        raise OCRError(f"Erro ao extrair texto da imagem: {e}") from e
     except Exception as e:
-        return f"Erro ao extrair texto: {str(e)}"
+        raise OCRError(f"Erro ao extrair texto da imagem: {e}") from e
 
 
 def extract_text_from_pdf(pdf_path: str) -> str:
