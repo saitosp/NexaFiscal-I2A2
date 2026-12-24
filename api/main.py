@@ -46,7 +46,11 @@ from api.security import (
     sanitize_upload_destination,
     validate_path_within_dir,
 )
-from database import AgentLogRepository, ProcessingQueueRepository, get_session
+from dotenv import load_dotenv
+
+load_dotenv()
+
+from database import AgentLogRepository, ProcessingQueueRepository, get_session, init_db
 from services.batch_service import BatchService
 from services.document_service import DocumentService
 from services.sefaz_service import SefazService
@@ -62,6 +66,7 @@ def verify_api_key(x_api_key: Optional[str] = Header(default=None, alias="X-API-
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    init_db()
     worker_task = asyncio.create_task(batch_worker())
     try:
         yield
