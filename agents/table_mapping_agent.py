@@ -1,10 +1,9 @@
 """
 Table Mapping Agent - Detecta automaticamente mapeamento de colunas usando LLM
 """
-import os
 import json
 from typing import Dict, List, Any
-from groq import Groq
+from utils.ai_client import get_optional_ai_client
 
 
 class TableMappingAgent:
@@ -14,16 +13,8 @@ class TableMappingAgent:
     """
     
     def __init__(self):
-        api_key = os.environ.get("GROQ_API_KEY")
-        self.is_available = bool(api_key)
-        
-        if not self.is_available:
-            print("⚠️ GROQ_API_KEY não configurada. Usando mapeamento básico por padrões.")
-            self.client = None
-            self.model = None
-        else:
-            self.client = Groq(api_key=api_key)
-            self.model = "meta-llama/llama-4-scout-17b-16e-instruct"
+        self.client = get_optional_ai_client("Usando mapeamento básico por padrões.")
+        self.is_available = self.client is not None
         
         # Campos esperados em uma nota fiscal
         self.fiscal_fields = {
@@ -60,7 +51,7 @@ class TableMappingAgent:
             Dict com mapeamento {campo_fiscal: coluna_tabela}
         """
         
-        # Fallback se Groq não disponível
+        # Fallback se IA não disponível
         if not self.is_available or not self.client:
             return self._basic_mapping(columns)
         
@@ -100,8 +91,7 @@ Se uma coluna não tiver correspondência, use null.
 Retorne o mapeamento em JSON:"""
 
         try:
-            response = self.client.chat.completions.create(
-                model=self.model,
+            response = self.client.complete(
                 messages=[
                     {"role": "system", "content": system_prompt},
                     {"role": "user", "content": user_prompt}
@@ -110,7 +100,7 @@ Retorne o mapeamento em JSON:"""
                 max_tokens=1000
             )
             
-            content = response.choices[0].message.content.strip()
+            content = response.text
             
             # Extrai JSON da resposta
             if "```json" in content:

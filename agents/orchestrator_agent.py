@@ -1,10 +1,9 @@
 """
 Chat Orchestrator Agent - Analisa intenção e roteia para agentes especializados
 """
-import os
 import json
 from typing import Dict, Any, List
-from groq import Groq
+from utils.ai_client import get_optional_ai_client
 
 
 class ChatOrchestratorAgent:
@@ -14,16 +13,8 @@ class ChatOrchestratorAgent:
     """
     
     def __init__(self):
-        api_key = os.environ.get("GROQ_API_KEY")
-        self.is_available = bool(api_key)
-        
-        if not self.is_available:
-            print("⚠️ GROQ_API_KEY não configurada. Chat funcionará em modo degradado.")
-            self.client = None
-            self.model = None
-        else:
-            self.client = Groq(api_key=api_key)
-            self.model = "meta-llama/llama-4-scout-17b-16e-instruct"
+        self.client = get_optional_ai_client("Chat funcionará em modo degradado.")
+        self.is_available = self.client is not None
         
         self.available_agents = {
             "document_processor": {
@@ -97,12 +88,12 @@ class ChatOrchestratorAgent:
             Dict com agente selecionado, confiança e raciocínio
         """
         
-        # Fallback se Groq não disponível
+        # Fallback se IA não disponível
         if not self.is_available or not self.client:
             return {
                 "agent": "general",
                 "confidence": 0.5,
-                "reasoning": "Modo degradado - GROQ_API_KEY não configurada",
+                "reasoning": "Modo degradado - IA não configurada",
                 "requires_file": False,
                 "parameters": {}
             }
@@ -161,8 +152,7 @@ MENSAGEM DO USUÁRIO:
 Analise e retorne o JSON de decisão:"""
 
         try:
-            response = self.client.chat.completions.create(
-                model=self.model,
+            response = self.client.complete(
                 messages=[
                     {"role": "system", "content": system_prompt},
                     {"role": "user", "content": user_prompt}
@@ -171,7 +161,7 @@ Analise e retorne o JSON de decisão:"""
                 max_tokens=500
             )
             
-            content = response.choices[0].message.content.strip()
+            content = response.text
             
             # Extrai JSON da resposta
             if "```json" in content:
@@ -211,7 +201,7 @@ Analise e retorne o JSON de decisão:"""
             Resposta gerada
         """
         
-        # Fallback se Groq não disponível
+        # Fallback se IA não disponível
         if not self.is_available or not self.client:
             return """Olá! Sou o assistente do sistema de extração de dados de notas fiscais brasileiras.
 
@@ -239,8 +229,7 @@ FUNCIONALIDADES DO SISTEMA:
 Responda de forma clara, concisa e útil. Se o usuário quiser processar um documento, instrua a fazer upload."""
 
         try:
-            response = self.client.chat.completions.create(
-                model=self.model,
+            response = self.client.complete(
                 messages=[
                     {"role": "system", "content": system_prompt},
                     {"role": "user", "content": user_message}
@@ -249,7 +238,7 @@ Responda de forma clara, concisa e útil. Se o usuário quiser processar um docu
                 max_tokens=800
             )
             
-            return response.choices[0].message.content.strip()
+            return response.text
             
         except Exception as e:
             return f"Desculpe, ocorreu um erro ao processar sua mensagem: {str(e)}"

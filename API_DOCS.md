@@ -345,7 +345,7 @@ A API roda na porta `8000` por padrão e compartilha o mesmo banco de dados Post
 
 ### Variáveis de Ambiente Necessárias:
 - `DATABASE_URL` - URL de conexão com PostgreSQL
-- `GROQ_API_KEY` - Chave de API do Groq para IA
+- `GROQ_API_KEY` ou `OPENROUTER_API_KEY` - Chave de IA (necessária apenas para PDF, imagem e chat)
 
 ## 🔗 Integração com ERP
 
@@ -402,7 +402,7 @@ Atualmente não há rate limiting configurado. Recomendações para produção:
 
 ### Erro 500 no upload
 - Verifique se o arquivo está no formato correto
-- Confirme que GROQ_API_KEY está configurada
+- Para PDF e imagem, confirme que `GROQ_API_KEY` ou `OPENROUTER_API_KEY` está configurada
 - Veja os logs do servidor para mais detalhes
 
 ### Documento não encontrado (404)

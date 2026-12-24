@@ -1,10 +1,10 @@
 """
 Agente de Extração - Extrai dados estruturados de notas fiscais
 """
-import os
 import json
 from typing import Dict, Any, Optional
 import xmltodict
+from utils.ai_client import AIClient, AIConfigurationError, AIRequestError, get_ai_client
 from utils.tax_config_loader import get_tax_config, get_enabled_tax_ids
 
 
@@ -24,17 +24,12 @@ class ExtractionAgent:
     """
     
     def __init__(self):
-        self._client: Optional[Any] = None
-        self.model = os.getenv("GROQ_MODEL", "meta-llama/llama-4-scout-17b-16e-instruct")
+        self._client: Optional[AIClient] = None
 
     @property
-    def client(self):
+    def client(self) -> AIClient:
         if self._client is None:
-            api_key = os.environ.get("GROQ_API_KEY")
-            if not api_key:
-                raise ValueError("GROQ_API_KEY não configurada. Configure a chave de API do Groq para documentos visuais (PDF/imagem).")
-            from groq import Groq
-            self._client = Groq(api_key=api_key)
+            self._client = get_ai_client()
         return self._client
     
     def extract(self, state: Dict[str, Any]) -> Dict[str, Any]:
@@ -196,20 +191,19 @@ class ExtractionAgent:
             else:
                 messages = [{"role": "user", "content": prompt}]
             
-            completion = self.client.chat.completions.create(
-                model=self.model,
-                messages=messages,
+            response = self.client.complete(
+                messages,
                 max_tokens=self._response_token_budget(text),
                 temperature=0.3
             )
             
-            if completion.choices[0].finish_reason == 'length':
+            if response.truncated:
                 raise ExtractionError(
                     "A resposta da IA foi cortada porque a nota é longa demais. "
                     "Use o XML da nota ou divida o documento."
                 )
             
-            response_text = completion.choices[0].message.content.strip()
+            response_text = response.text
             
             # Tenta extrair JSON da resposta
             try:
@@ -222,17 +216,15 @@ class ExtractionAgent:
                 extracted_data = json.loads(response_text)
                 extracted_data['fonte'] = 'IA + OCR'
                 return extracted_data
-            except json.JSONDecodeError:
-                return {
-                    'error': 'Falha ao extrair JSON',
-                    'raw_response': response_text,
-                    'fonte': 'IA + OCR'
-                }
+            except json.JSONDecodeError as e:
+                raise ExtractionError(
+                    f"A IA não devolveu os dados no formato esperado. Resposta: {response_text[:200]}"
+                ) from e
                 
-        except ExtractionError:
+        except (ExtractionError, AIConfigurationError, AIRequestError):
             raise
         except Exception as e:
-            raise ExtractionError(f"Falha ao consultar a IA: {e}") from e
+            raise ExtractionError(f"Falha na extração visual: {e}") from e
     
     @staticmethod
     def _response_token_budget(text: str) -> int:

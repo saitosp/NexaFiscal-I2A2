@@ -39,7 +39,7 @@ class AnalysisService:
             analysis = agent.analyze_document(document_data)
             return analysis
         except ValueError as e:
-            return {'error': str(e), 'note': 'Configure GROQ_API_KEY para habilitar análise com IA'}
+            return {'error': str(e), 'note': 'Configure GROQ_API_KEY ou OPENROUTER_API_KEY para habilitar análise com IA'}
         except Exception as e:
             return {'error': f'Erro na análise: {str(e)}'}
     
@@ -95,7 +95,7 @@ class AnalysisService:
         except ValueError as e:
             return {
                 'error': str(e),
-                'note': 'Configure GROQ_API_KEY para análise completa',
+                'note': 'Configure GROQ_API_KEY ou OPENROUTER_API_KEY para análise completa',
                 'overview': {'total_documents': 0}
             }
         except Exception as e:

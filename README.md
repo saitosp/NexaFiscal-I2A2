@@ -14,7 +14,7 @@ Sistema autônomo de agentes de IA para processamento e análise de documentos f
 
 > **Aviso de Segurança e Escopo (Protótipo Acadêmico — I2A2):**
 > - **Autenticação da API:** todos os endpoints `/api/*` exigem o cabeçalho `X-API-Key` configurado via `NEXAFISCAL_API_KEY` (copie `.env.example` para `.env`).
-> - **Provedor de IA ativo:** o código utiliza **Groq** (`meta-llama/llama-4-scout-17b-16e-instruct`) para documentos PDF/imagem e chat; arquivos XML são processados localmente sem precisar de `GROQ_API_KEY`.
+> - **Provedor de IA ativo:** PDF, imagem e chat usam **Groq** ou **OpenRouter**, com a chave de cada usuário; arquivos XML são processados localmente, sem chave.
 > - **Integração SEFAZ:** o armazenamento criptografado (AES-256-GCM com salt único por registro + PBKDF2 600k iterações) e a validação de certificados A1 estão implementados; a sincronização SOAP/manifestação com web services da SEFAZ permanece como *stub* em desenvolvimento.
 > - **Instalação local:** utilize `uv sync` (as dependências são gerenciadas via `pyproject.toml` e `uv.lock`).
 
@@ -41,26 +41,42 @@ Copie `.env.example` para `.env` e configure:
 |---------------------|--------------|-------------|
 | `DATABASE_URL` | ✅ Padrão já pronto | Já vem configurado como `sqlite:///nexafiscal.db` no `.env.example` (para produção, use PostgreSQL) |
 | `NEXAFISCAL_API_KEY` | ✅ Para API FastAPI | Defina uma chave aleatória forte (enviada automaticamente pelo frontend Streamlit no cabeçalho `X-API-Key`) |
-| `GROQ_API_KEY` | 🔄 Apenas PDF/imagem/chat | Obtida gratuitamente em [console.groq.com](https://console.groq.com). **Arquivos XML funcionam 100% offline sem chave!** |
+| `GROQ_API_KEY` ou `OPENROUTER_API_KEY` | 🔄 Apenas PDF/imagem/chat | Preencha **uma** delas (veja abaixo). **Arquivos XML funcionam 100% offline sem chave!** |
+| `AI_PROVIDER` | 🔄 Opcional | `groq` ou `openrouter`, se as duas chaves estiverem preenchidas (padrão: `groq`) |
+| `GROQ_MODEL` / `OPENROUTER_MODEL` | 🔄 Opcional | Troca o modelo padrão; precisa aceitar imagem. No OpenRouter, separe por vírgula para definir reservas |
 | `NEXAFISCAL_API_URL` | 🔄 Opcional | URL do backend FastAPI usada pelo Streamlit (padrão: `http://localhost:8000`) |
 | `NEXAFISCAL_CORS_ORIGINS` | 🔄 Opcional | Origens permitidas separadas por vírgula (padrão: `http://localhost:5000,http://localhost:8501`) |
 | `SEFAZ_CERT_MASTER_KEY` | 🔄 Opcional | Necessária apenas para cadastrar certificados A1 na aba SEFAZ (mín. 32 caracteres aleatórios) |
 
-### Obter uma `GROQ_API_KEY` Gratuita *(opcional — somente para PDF, imagens e chat)*
+### Obter uma Chave de IA Gratuita *(opcional — somente para PDF, imagens e chat)*
 
-1. Acesse [console.groq.com](https://console.groq.com) e crie uma conta gratuita
-2. No menu lateral, clique em **"API Keys"** → **"Create API Key"**
-3. Copie a chave gerada e cole na linha `GROQ_API_KEY=...` do seu arquivo `.env`
+Cada usuário usa a própria chave. Escolha **um** dos serviços:
 
-### 🧪 Arquivo de Teste Pronto
-O repositório inclui uma nota fiscal XML 100% fictícia em `examples/nfe_exemplo_ficticio.xml` para você testar upload, extração, validação e dashboard imediatamente — **sem precisar de nota fiscal real nem de `GROQ_API_KEY`**.
+| | Groq | OpenRouter |
+|---|---|---|
+| Onde criar a chave | [console.groq.com/keys](https://console.groq.com/keys) | [openrouter.ai/keys](https://openrouter.ai/keys) |
+| Variável no `.env` | `GROQ_API_KEY` | `OPENROUTER_API_KEY` |
+| Modelo padrão | `qwen/qwen3.8-27b` | `google/gemma-4-31b-it:free` (reserva: `google/gemma-4-26b-a4b-it:free`) |
+| Limites gratuitos (dez/2026) | [8 mil tokens por minuto](https://console.groq.com/docs/rate-limits) | [50 chamadas por dia](https://openrouter.ai/pricing) |
+
+Cada PDF ou imagem usa duas chamadas à IA. Depois de editar o `.env`, reinicie a aplicação.
+
+> ⚠️ **Use somente notas fictícias.** O texto e a imagem são enviados ao serviço escolhido, e provedores de modelos gratuitos podem armazenar os dados ou usá-los em treinamento. No OpenRouter, pode ser preciso liberar os modelos gratuitos em [Privacy](https://openrouter.ai/settings/privacy).
+
+**O modelo saiu do ar?** Os serviços desativam modelos de tempos em tempos. A mensagem de erro indica a variável a ajustar: escolha um modelo que aceite imagem ([Groq](https://console.groq.com/docs/vision) ou [OpenRouter](https://openrouter.ai/models?input_modalities=image)) e informe em `GROQ_MODEL` ou `OPENROUTER_MODEL`.
+
+### 🧪 Arquivos de Teste Prontos
+O repositório inclui uma nota fiscal XML 100% fictícia em `examples/nfe_exemplo_ficticio.xml` para você testar upload, extração, validação e dashboard imediatamente — **sem precisar de nota fiscal real nem de chave de IA**.
+
+Para testar PDF e imagem (exige chave de IA), use `examples/nota_exemplo_ficticia.pdf` e `examples/nota_exemplo_ficticia.jpg`, também fictícios. A imagem exige ainda o Tesseract com o idioma português.
 
 ### 🚨 Solução de Problemas Comuns
 
 | Problema | Solução |
 |----------|---------|
 | Erro `401` ou `503` nas abas Chat / Lote / SEFAZ | Confirme que `NEXAFISCAL_API_KEY` está preenchida no `.env` e que **ambos** os servidores (FastAPI e Streamlit) foram reiniciados |
-| Erro `GROQ_API_KEY não configurada` ao subir PDF/imagem | Preencha `GROQ_API_KEY` no `.env` (ou teste com `examples/nfe_exemplo_ficticio.xml`, que não usa IA externa) |
+| Erro `GROQ_API_KEY ou OPENROUTER_API_KEY não configurada` | Preencha uma das chaves no `.env` (ou teste com `examples/nfe_exemplo_ficticio.xml`, que não usa IA externa) |
+| Erro `O modelo ... não está disponível` | Informe outro modelo em `GROQ_MODEL` ou `OPENROUTER_MODEL` no `.env` |
 | Erro de conexão com `localhost:8000` | Verifique se o Terminal 1 (FastAPI/Uvicorn) está em execução |
 | Erro de conexão com PostgreSQL | Deixe `DATABASE_URL=sqlite:///nexafiscal.db` no `.env` para testes locais sem precisar instalar PostgreSQL |
 
@@ -77,7 +93,7 @@ O projeto implementa os seguintes temas abordados no curso:
 #### ✅ **Extração de Dados**
 - Processamento de documentos fiscais em múltiplos formatos (XML, PDF, imagens)
 - OCR avançado com **pytesseract** para reconhecimento de texto em documentos visuais
-- NLP com modelos multimodais (**Groq API - Llama Vision**) para extração inteligente
+- NLP com modelos multimodais (**Groq ou OpenRouter**) para extração inteligente
 - Extração automática de: emitente, destinatário, itens, valores e todos os impostos brasileiros
 - Sistema configurável que se **adapta automaticamente a mudanças legais** (ex: implementação futura do IVA)
 
@@ -171,7 +187,7 @@ O projeto implementa os seguintes temas abordados no curso:
 - **Pandas**: Manipulação e análise de dados tabulares
 
 ### **IA & Orquestração**
-- **Groq API**: Modelos multimodais (`meta-llama/llama-4-scout-17b-16e-instruct`) para documentos PDF/imagem e chat (arquivos XML funcionam offline sem `GROQ_API_KEY`)
+- **Groq ou OpenRouter**: Modelos multimodais para documentos PDF/imagem e chat (arquivos XML funcionam offline, sem chave)
 - **LangGraph**: Orquestração de fluxos de agentes
 
 ### **Processamento de Documentos**
@@ -237,7 +253,9 @@ Abra o `.env` e preencha pelo menos `NEXAFISCAL_API_KEY` (com qualquer texto ale
 ```dotenv
 DATABASE_URL=sqlite:///nexafiscal.db
 NEXAFISCAL_API_KEY=troque-por-uma-chave-aleatoria-forte
-GROQ_API_KEY=  # opcional se for testar apenas arquivos XML
+# Opcional se for testar apenas arquivos XML; preencha uma das duas:
+GROQ_API_KEY=
+OPENROUTER_API_KEY=
 ```
 
 ### **4. Execute a Aplicação (em 2 terminais com a `.venv` ativada)**
@@ -267,22 +285,22 @@ DATABASE_URL="sqlite:///:memory:" pytest -v
 
 ### **6. Testes Pendentes: PDF e Imagem**
 
-> ⚠️ O processamento de PDF e imagem está implementado, mas **ainda não tem testes automatizados nem foi validado de ponta a ponta**. Os testes atuais cobrem o fluxo de XML, a segurança, a API e os validadores.
+> ⚠️ O processamento de PDF e imagem está implementado, mas **ainda não foi validado de ponta a ponta com um serviço de IA real**. Os testes automatizados cobrem falhas de OCR, notas longas e a escolha do serviço, com a IA simulada.
 
 **Pré-requisitos para testar:**
-- `GROQ_API_KEY` preenchida no `.env` (classificação e extração por IA).
+- `GROQ_API_KEY` ou `OPENROUTER_API_KEY` preenchida no `.env` (classificação e extração por IA).
 - Tesseract OCR com o idioma português (`por`), para imagens e PDFs escaneados. No Debian/Ubuntu: `sudo apt install tesseract-ocr tesseract-ocr-por`.
 - Poppler *(opcional)*: usado apenas como alternativa quando os outros métodos de leitura de PDF falham.
 
 **O que falta testar:**
-- [ ] PDF com texto selecionável (leitura direta com `pdfplumber`, sem OCR)
-- [ ] PDF escaneado (OCR com `pypdfium2` + Tesseract)
-- [ ] PDF com várias páginas, incluindo o limite de páginas lidas
-- [ ] Imagens JPG, JPEG e PNG (OCR + análise visual pela IA)
-- [ ] Mensagens de erro sem `GROQ_API_KEY` e sem Tesseract ou o idioma `por`
-- [ ] Arquivos fictícios de PDF e imagem em `examples/`, para reproduzir os testes
+- [x] Leitura de PDF com texto, PDF escaneado, PDF de 2 páginas e imagens JPG/PNG (teste manual com notas fictícias, sem IA)
+- [x] Mensagens de erro sem chave de IA e sem Tesseract ou o idioma `por`
+- [x] Arquivos fictícios de PDF e imagem em `examples/`
+- [ ] Classificação e extração com a IA real (Groq e OpenRouter)
+- [ ] DANFE com layout completo, em tabelas e letras pequenas
+- [ ] PDF acima do limite de 50 páginas lidas
 
-Use somente documentos fictícios: o texto e a imagem da nota são enviados à API da Groq.
+Use somente documentos fictícios: o texto e a imagem da nota são enviados ao serviço de IA.
 
 ---
 
@@ -306,7 +324,7 @@ Use somente documentos fictícios: o texto e a imagem da nota são enviados à A
 ┌─────────────────────────────────────────────────────────────────┐
 │                    AGENTE DE EXTRAÇÃO                            │
 │   • XML: Parse seguro com defusedxml + xmltodict                │
-│   • PDF/Imagem: OCR + Visão Computacional (Groq)                │
+│   • PDF/Imagem: OCR + Visão (Groq ou OpenRouter)                │
 │   • Extrai: Emitente, Destinatário, Itens, Impostos, CST        │
 └────────────────────────────┬────────────────────────────────────┘
                              │
@@ -347,7 +365,9 @@ Use somente documentos fictícios: o texto e a imagem da nota são enviados à A
 NexaFiscal-I2A2/
 │
 ├── examples/                      # 🧪 Arquivos fictícios para teste rápido
-│   └── nfe_exemplo_ficticio.xml   # NFe sintética (sem valor fiscal)
+│   ├── nfe_exemplo_ficticio.xml   # NFe sintética (sem valor fiscal)
+│   ├── nota_exemplo_ficticia.pdf  # Nota fictícia em PDF (exige chave de IA)
+│   └── nota_exemplo_ficticia.jpg  # Nota fictícia em imagem (exige chave de IA e Tesseract)
 │
 ├── agents/                        # 🤖 Agentes de IA
 │   ├── classification_agent.py    # Classificação de documentos
@@ -383,6 +403,7 @@ NexaFiscal-I2A2/
 │   └── session.py                 # Engine SQLite/PostgreSQL e init_db()
 │
 ├── utils/                         # 🔧 Utilitários
+│   ├── ai_client.py               # Acesso à IA (escolhe Groq ou OpenRouter)
 │   ├── api_client.py              # Helper compartilhado (URL + X-API-Key)
 │   ├── file_processor.py          # Leitura segura de XML/PDF/imagem
 │   ├── tax_config_loader.py       # Carregador de configuração de impostos
@@ -393,7 +414,11 @@ NexaFiscal-I2A2/
 │   └── tax_config.json            # Configuração dinâmica de impostos
 │
 ├── tests/                         # ✅ Testes Automatizados
-│   └── test_security_and_core.py  # Testes de segurança, XML e API
+│   ├── test_security_and_core.py  # Segurança, XML e API
+│   ├── test_ai_provider_selection.py       # Escolha entre Groq e OpenRouter
+│   ├── test_extraction_long_documents.py   # Notas longas
+│   ├── test_image_ocr.py          # Falhas de OCR
+│   └── utils/test_validators.py   # CNPJ, CPF e chave de NF-e
 │
 ├── workflow_graph.py              # 🔄 LangGraph Workflow
 ├── app.py                         # 🎨 Interface Streamlit Principal
@@ -485,7 +510,7 @@ Para dúvidas sobre o projeto acadêmico, entre em contato através do repositó
 - **I2A2 Academy** pelo excelente curso sobre agentes autônomos
 - Comunidade **LangChain/LangGraph** pelas ferramentas de orquestração
 - Comunidade **Streamlit** pela plataforma de visualização
-- **Groq** pelos modelos multimodais de alta performance
+- **Groq** e **OpenRouter** pelo acesso a modelos multimodais de alta performance
 
 ---
 
