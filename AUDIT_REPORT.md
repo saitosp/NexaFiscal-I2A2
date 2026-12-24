@@ -1,5 +1,10 @@
 # Relatório de Auditoria Técnica e Arquitetura - NexaFiscal
 
+> **⚠️ Documento histórico.** Este relatório descreve o código como estava em fevereiro de 2026 e não reflete o estado atual do projeto.
+> Parte dos apontamentos já foi resolvida (por exemplo, o `requirements.txt` agora existe), e outros podem continuar válidos.
+> A data abaixo (25/02/2025) é a do texto original e é anterior ao próprio repositório, criado em novembro de 2025.
+> Para instalar e executar a versão atual, siga o [README.md](README.md).
+
 **Data:** 25/02/2025
 **Auditor:** Jules (Principal Software Architect)
 **Alvo:** Repositório `saitosp/NexaFiscal-I2A2`
