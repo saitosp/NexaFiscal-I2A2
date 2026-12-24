@@ -10,7 +10,12 @@ import pandas as pd
 import os
 
 
-API_URL = "http://localhost:8000"
+API_URL = os.getenv("NEXAFISCAL_API_URL", "http://localhost:8000")
+
+
+def _api_headers() -> dict:
+    api_key = os.getenv("NEXAFISCAL_API_KEY", "").strip()
+    return {"X-API-Key": api_key} if api_key else {}
 
 
 def render_sefaz_integration():
@@ -91,7 +96,7 @@ def render_sefaz_integration():
                                 'file': (cert_file.name, cert_file.getvalue(), 'application/x-pkcs12')
                             }
                             
-                            params = {
+                            form_data = {
                                 'password': cert_password,
                                 'name': cert_name,
                                 'environment': cert_environment
@@ -100,7 +105,9 @@ def render_sefaz_integration():
                             response = requests.post(
                                 f"{API_URL}/api/sefaz/certificates",
                                 files=files,
-                                params=params
+                                data=form_data,
+                                headers=_api_headers(),
+                                timeout=30,
                             )
                             
                             if response.status_code == 200:
@@ -129,7 +136,7 @@ def render_sefaz_integration():
         st.subheader("Certificados Cadastrados")
         
         try:
-            response = requests.get(f"{API_URL}/api/sefaz/certificates")
+            response = requests.get(f"{API_URL}/api/sefaz/certificates", headers=_api_headers(), timeout=15)
             
             if response.status_code == 200:
                 certificates = response.json()
@@ -170,7 +177,9 @@ def render_sefaz_integration():
                                         try:
                                             test_response = requests.post(
                                                 f"{API_URL}/api/sefaz/certificates/{cert['id']}/test",
-                                                params={'password': test_password}
+                                                json={'password': test_password},
+                                                headers=_api_headers(),
+                                                timeout=15,
                                             )
                                             
                                             if test_response.status_code == 200:
@@ -194,7 +203,9 @@ def render_sefaz_integration():
                                 if st.button(f"🗑️ Remover", key=f"delete_{cert['id']}", type="secondary"):
                                     try:
                                         delete_response = requests.delete(
-                                            f"{API_URL}/api/sefaz/certificates/{cert['id']}"
+                                            f"{API_URL}/api/sefaz/certificates/{cert['id']}",
+                                            headers=_api_headers(),
+                                            timeout=15,
                                         )
                                         
                                         if delete_response.status_code == 200:
@@ -226,7 +237,11 @@ def render_sefaz_integration():
         
         try:
             # Lista certificados disponíveis
-            cert_response = requests.get(f"{API_URL}/api/sefaz/certificates")
+            cert_response = requests.get(
+                f"{API_URL}/api/sefaz/certificates",
+                headers=_api_headers(),
+                timeout=15,
+            )
             
             if cert_response.status_code == 200:
                 certificates = cert_response.json()
@@ -280,13 +295,15 @@ def render_sefaz_integration():
                                     try:
                                         sync_response = requests.post(
                                             f"{API_URL}/api/sefaz/sync",
-                                            params={
+                                            json={
                                                 'credential_id': selected_cert_id,
                                                 'password': sync_password,
                                                 'cnpj': sync_cnpj,
                                                 'uf': sync_uf,
                                                 'environment': sync_env
-                                            }
+                                            },
+                                            headers=_api_headers(),
+                                            timeout=30,
                                         )
                                         
                                         if sync_response.status_code == 200:

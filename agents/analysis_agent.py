@@ -39,49 +39,75 @@ class AnalysisAgent:
         
         return analysis
     
+    @staticmethod
+    def _extract_totals_and_taxes(data: Dict[str, Any]) -> Dict[str, float]:
+        totais = data.get('totais', {}) or {}
+        impostos_dict = data.get('impostos', {}) or {}
+        valor_total = float(totais.get('valor_total', totais.get('total', 0)) or 0)
+        valor_produtos = float(totais.get('valor_produtos', totais.get('produtos', 0)) or 0)
+        desconto = float(totais.get('valor_desconto', totais.get('desconto', 0)) or 0)
+        frete = float(totais.get('valor_frete', totais.get('frete', 0)) or 0)
+        seguro = float(totais.get('valor_seguro', totais.get('seguro', 0)) or 0)
+        outras_despesas = float(totais.get('outras_despesas', 0) or 0)
+
+        impostos_totais = totais.get('total_impostos', totais.get('impostos_totais'))
+        if impostos_totais is None:
+            impostos_totais = sum(
+                float(v) for v in impostos_dict.values() if isinstance(v, (int, float, str)) and str(v).replace('.', '', 1).replace('-', '', 1).isdigit()
+            )
+        return {
+            'valor_total': valor_total,
+            'valor_produtos': valor_produtos,
+            'desconto': desconto,
+            'frete': frete,
+            'seguro': seguro,
+            'outras_despesas': outras_despesas,
+            'impostos_totais': float(impostos_totais or 0),
+        }
+
     def _generate_summary(self, data: Dict[str, Any]) -> Dict[str, Any]:
         """
         Gera resumo executivo do documento
         """
         emitente = data.get('emitente', {})
         destinatario = data.get('destinatario', {})
-        totais = data.get('totais', {})
         itens = data.get('itens', [])
+        vals = self._extract_totals_and_taxes(data)
         
         return {
             'emitente': emitente.get('razao_social', 'N/A'),
             'destinatario': destinatario.get('nome', 'N/A'),
             'num_itens': len(itens),
-            'valor_total': totais.get('total', 0),
-            'impostos_totais': totais.get('impostos_totais', 0),
-            'margem_impostos': self._calculate_tax_margin(totais)
+            'valor_total': vals['valor_total'],
+            'impostos_totais': vals['impostos_totais'],
+            'margem_impostos': round((vals['impostos_totais'] / vals['valor_total']) * 100, 2) if vals['valor_total'] > 0 else 0
         }
     
     def _analyze_taxes(self, data: Dict[str, Any]) -> Dict[str, Any]:
         """
         Análise detalhada de impostos
         """
-        impostos = data.get('impostos', {})
-        totais = data.get('totais', {})
+        impostos = data.get('impostos', {}) or {}
+        vals = self._extract_totals_and_taxes(data)
         
-        total_produtos = float(totais.get('produtos', 0)) or 1
+        total_produtos = vals['valor_produtos'] or vals['valor_total'] or 1
         
         tax_breakdown = {
             'icms': {
-                'valor': float(impostos.get('icms', 0)),
-                'percentual': (float(impostos.get('icms', 0)) / total_produtos) * 100
+                'valor': float(impostos.get('icms', 0) or 0),
+                'percentual': (float(impostos.get('icms', 0) or 0) / total_produtos) * 100
             },
             'ipi': {
-                'valor': float(impostos.get('ipi', 0)),
-                'percentual': (float(impostos.get('ipi', 0)) / total_produtos) * 100
+                'valor': float(impostos.get('ipi', 0) or 0),
+                'percentual': (float(impostos.get('ipi', 0) or 0) / total_produtos) * 100
             },
             'pis': {
-                'valor': float(impostos.get('pis', 0)),
-                'percentual': (float(impostos.get('pis', 0)) / total_produtos) * 100
+                'valor': float(impostos.get('pis', 0) or 0),
+                'percentual': (float(impostos.get('pis', 0) or 0) / total_produtos) * 100
             },
             'cofins': {
-                'valor': float(impostos.get('cofins', 0)),
-                'percentual': (float(impostos.get('cofins', 0)) / total_produtos) * 100
+                'valor': float(impostos.get('cofins', 0) or 0),
+                'percentual': (float(impostos.get('cofins', 0) or 0) / total_produtos) * 100
             }
         }
         
@@ -104,11 +130,11 @@ class AnalysisAgent:
         if not itens:
             return {'total_itens': 0}
         
-        valores = [float(item.get('valor_total', 0)) for item in itens]
-        quantidades = [float(item.get('quantidade', 0)) for item in itens]
+        valores = [float(item.get('valor_total', 0) or 0) for item in itens]
+        quantidades = [float(item.get('quantidade', 0) or 0) for item in itens]
         
-        item_mais_caro = max(itens, key=lambda x: float(x.get('valor_total', 0))) if itens else None
-        item_maior_quantidade = max(itens, key=lambda x: float(x.get('quantidade', 0))) if itens else None
+        item_mais_caro = max(itens, key=lambda x: float(x.get('valor_total', 0) or 0)) if itens else None
+        item_maior_quantidade = max(itens, key=lambda x: float(x.get('quantidade', 0) or 0)) if itens else None
         
         return {
             'total_itens': len(itens),
@@ -128,15 +154,14 @@ class AnalysisAgent:
         """
         Resumo financeiro
         """
-        totais = data.get('totais', {})
-        
-        valor_produtos = float(totais.get('produtos', 0))
-        desconto = float(totais.get('desconto', 0))
-        frete = float(totais.get('frete', 0))
-        seguro = float(totais.get('seguro', 0))
-        outras_despesas = float(totais.get('outras_despesas', 0))
-        impostos = float(totais.get('impostos_totais', 0))
-        valor_total = float(totais.get('total', 0))
+        vals = self._extract_totals_and_taxes(data)
+        valor_produtos = vals['valor_produtos']
+        desconto = vals['desconto']
+        frete = vals['frete']
+        seguro = vals['seguro']
+        outras_despesas = vals['outras_despesas']
+        impostos = vals['impostos_totais']
+        valor_total = vals['valor_total']
         
         return {
             'valor_bruto': valor_produtos,

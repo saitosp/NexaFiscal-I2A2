@@ -151,3 +151,18 @@ class BatchStatusResponse(BaseModel):
     processing: int
     completed: int
     failed: int
+
+
+class SefazPasswordRequest(BaseModel):
+    """Corpo JSON seguro para envio de senha de certificado A1 (nunca via URL query string)"""
+    password: str
+
+
+class SefazSyncRequest(BaseModel):
+    """Corpo JSON seguro para sincronização com SEFAZ"""
+    credential_id: int
+    password: str
+    cnpj: str
+    uf: str = "SP"
+    environment: str = "homologation"
+
