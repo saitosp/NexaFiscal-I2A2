@@ -219,6 +219,8 @@ source .venv/bin/activate
 # .venv\Scripts\Activate.ps1
 
 pip install -r requirements.txt
+# Necessário apenas para os testes automatizados (passo 5):
+pip install pytest httpx
 ```
 
 ### **3. Crie o Arquivo `.env`**
