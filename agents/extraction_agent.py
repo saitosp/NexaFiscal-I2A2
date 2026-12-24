@@ -8,6 +8,16 @@ import xmltodict
 from utils.tax_config_loader import get_tax_config, get_enabled_tax_ids
 
 
+# Limites da resposta da IA: o JSON cresce com o número de itens da nota
+MIN_RESPONSE_TOKENS = 2048
+MAX_RESPONSE_TOKENS = 8192
+RESPONSE_TOKENS_PER_CHAR = 1.5
+
+
+class ExtractionError(RuntimeError):
+    """Falha que impede a extração confiável dos dados do documento."""
+
+
 class ExtractionAgent:
     """
     Agente responsável por extrair dados estruturados de notas fiscais
@@ -189,9 +199,15 @@ class ExtractionAgent:
             completion = self.client.chat.completions.create(
                 model=self.model,
                 messages=messages,
-                max_tokens=2048,
+                max_tokens=self._response_token_budget(text),
                 temperature=0.3
             )
+            
+            if completion.choices[0].finish_reason == 'length':
+                raise ExtractionError(
+                    "A resposta da IA foi cortada porque a nota é longa demais. "
+                    "Use o XML da nota ou divida o documento."
+                )
             
             response_text = completion.choices[0].message.content.strip()
             
@@ -213,8 +229,18 @@ class ExtractionAgent:
                     'fonte': 'IA + OCR'
                 }
                 
+        except ExtractionError:
+            raise
         except Exception as e:
-            return {'error': f'Erro na extração visual: {str(e)}'}
+            raise ExtractionError(f"Falha ao consultar a IA: {e}") from e
+    
+    @staticmethod
+    def _response_token_budget(text: str) -> int:
+        """
+        Calcula o limite de tokens da resposta proporcional ao tamanho do texto
+        """
+        budget = int(len(text) * RESPONSE_TOKENS_PER_CHAR)
+        return max(MIN_RESPONSE_TOKENS, min(budget, MAX_RESPONSE_TOKENS))
     
     def _format_endereco(self, endereco: Dict) -> str:
         """
@@ -366,7 +392,7 @@ class ExtractionAgent:
 }}
 
 Texto OCR:
-{text[:2000]}
+{text}
 
 Retorne APENAS o JSON válido, sem texto adicional."""
 
