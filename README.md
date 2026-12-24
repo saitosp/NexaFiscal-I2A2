@@ -205,86 +205,85 @@ O projeto implementa os seguintes temas abordados no curso:
 - **Plotly**: Gráficos e visualizações interativas
 - **Pandas**: Manipulação e análise de dados tabulares
 
-### **IA & Machine Learning**
-- **Groq API**: Modelos multimodais (Llama 4 Scout) para visão computacional
-- **LangChain**: Framework para construção de agentes
-- **OpenAI API**: Suporte para modelos GPT (opcional)
-- **Anthropic Claude**: Suporte para modelos Claude (opcional)
+### **IA & Orquestração**
+- **Groq API**: Modelos multimodais (`meta-llama/llama-4-scout-17b-16e-instruct`) para documentos PDF/imagem e chat (arquivos XML funcionam offline sem `GROQ_API_KEY`)
+- **LangGraph**: Orquestração de fluxos de agentes
 
 ### **Processamento de Documentos**
-- **pytesseract**: OCR para extração de texto de imagens
-- **pdf2image**: Conversão de PDFs para imagens
-- **xmltodict**: Parsing de arquivos XML fiscais
-- **pdfplumber**: Extração de dados de PDFs
-- **Pillow**: Processamento de imagens
+- **xmltodict + defusedxml**: Parsing seguro de arquivos XML fiscais com proteção contra XXE
+- **pdfplumber / pypdfium2 / pdf2image**: Leitura e renderização de PDFs
+- **pytesseract + Pillow**: OCR para extração de texto de imagens e PDFs escaneados
 
 ### **Fiscal & Compliance**
-- **pycpfcnpj**: Validação de CNPJ e CPF brasileiros
-- **cryptography**: Criptografia de certificados digitais
-- **signxml**: Assinatura digital de manifestações SEFAZ
-- **zeep**: Cliente SOAP para comunicação com webservices SEFAZ
+- **pycpfcnpj**: Validação de CNPJ, CPF e chaves de acesso brasileiras
+- **cryptography**: Criptografia AES-256-GCM e PBKDF2-HMAC-SHA256 para certificados digitais A1
+- **zeep**: Cliente SOAP base para futura integração completa com webservices SEFAZ *(atualmente em stub)*
 
 ---
 
 ## 📦 Instalação e Execução
 
 ### **Pré-requisitos**
-- Python 3.11+
-- PostgreSQL (ou usar o banco Replit)
-- Tesseract OCR instalado no sistema
-- Poppler (para conversão de PDFs)
+- **Python 3.11+** (recomendado usar [uv](https://docs.astral.sh/uv/getting-started/installation/))
+- **SQLite** (já embutido no Python — ideal para testes rápidos locais) ou **PostgreSQL** (recomendado para produção)
+- **Tesseract OCR** *(opcional — necessário apenas para PDFs escaneados e imagens; arquivos XML não exigem)*
 
 ### **1. Clone o Repositório**
 ```bash
-git clone <url-do-repositorio>
-cd nexafiscal
+git clone https://github.com/saitosp/NexaFiscal-I2A2.git
+cd NexaFiscal-I2A2
 ```
 
 ### **2. Instale as Dependências**
 ```bash
-pip install -r requirements.txt
+uv sync
+source .venv/bin/activate
+# Alternativa sem uv:
+# pip install .
 ```
 
-### **3. Configure Variáveis de Ambiente**
-Crie um arquivo `.env` ou configure as secrets no Replit:
+### **3. Configure as Variáveis de Ambiente**
+Copie o modelo `.env.example` para `.env` e exporte as variáveis no terminal:
 
 ```bash
-# Banco de Dados
-DATABASE_URL=postgresql://user:password@host:port/database
+cp .env.example .env
+```
 
-# APIs de IA (escolha pelo menos uma)
-GROQ_API_KEY=sua_chave_groq
-OPENAI_API_KEY=sua_chave_openai (opcional)
-ANTHROPIC_API_KEY=sua_chave_anthropic (opcional)
-
-# Segurança SEFAZ
-SEFAZ_CERT_MASTER_KEY=chave_aleatoria_32_caracteres_minimo
-
-# Sessão
-SESSION_SECRET=chave_aleatoria_para_sessoes
+Exemplo mínimo para teste rápido local (com SQLite):
+```bash
+export DATABASE_URL="sqlite:///nexafiscal.db"
+export NEXAFISCAL_API_KEY="troque-por-uma-chave-aleatoria-forte"
+export GROQ_API_KEY="sua_chave_groq"  # opcional se for processar apenas XML
+export NEXAFISCAL_CORS_ORIGINS="http://localhost:5000,http://localhost:8501"
+# Opcional (apenas se for cadastrar certificados A1 na aba SEFAZ):
+export SEFAZ_CERT_MASTER_KEY="chave-aleatoria-com-pelo-menos-32-caracteres"
 ```
 
 ### **4. Inicialize o Banco de Dados**
 ```bash
-# O banco será criado automaticamente na primeira execução
-# Para PostgreSQL local, certifique-se de que o serviço está rodando
+python -c "from database.session import init_db; init_db()"
 ```
 
-### **5. Execute a Aplicação**
+### **5. Execute a Aplicação (em 2 terminais)**
 
-**Frontend (Streamlit):**
+**Terminal 1 — Backend (FastAPI):**
+```bash
+python -m uvicorn api.main:app --host 127.0.0.1 --port 8000
+```
+
+**Terminal 2 — Frontend (Streamlit):**
 ```bash
 streamlit run app.py --server.port 5000
 ```
 
-**Backend (FastAPI):**
-```bash
-python -m uvicorn api.main:app --host 0.0.0.0 --port 8000
-```
+**Acesse no navegador:**
+- **Interface Web (Streamlit):** http://localhost:5000
+- **Documentação da API (Swagger):** http://localhost:8000/docs *(use o cabeçalho `X-API-Key` configurado em `NEXAFISCAL_API_KEY`)*
 
-**Acesse:**
-- Frontend: http://localhost:5000
-- API Docs: http://localhost:8000/docs
+### **6. Executar Testes Automatizados**
+```bash
+DATABASE_URL="sqlite:///:memory:" pytest -v
+```
 
 ---
 
