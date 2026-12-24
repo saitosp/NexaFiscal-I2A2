@@ -306,7 +306,7 @@ with st.sidebar:
     st.write("""
     Este sistema utiliza:
     - **LangGraph** para orquestração modular
-    - **Groq API** com modelos Llama 4
+    - **Groq ou OpenRouter** para IA em PDF, imagem e chat
     - **OCR** com Tesseract
     - **PostgreSQL** para persistência
     - **FastAPI** para integração
@@ -423,14 +423,14 @@ elif page == "📤 Upload e Processamento":
                         for error in result['errors']:
                             st.error(f"• {error}")
                         
-                        if any("GROQ_API_KEY" in str(e) for e in result['errors']):
+                        if any("API_KEY" in str(e) for e in result['errors']):
                             st.warning("""
                             ⚙️ **Configuração necessária**: 
                             
-                            O sistema precisa de uma chave de API do Groq para funcionar.
+                            PDF e imagem precisam de uma chave de IA válida, da Groq ou do OpenRouter. Arquivos XML não precisam.
                             
-                            1. Obtenha uma chave gratuita em: https://console.groq.com
-                            2. Configure a variável de ambiente `GROQ_API_KEY` com sua chave
+                            1. Crie uma chave gratuita em https://console.groq.com ou https://openrouter.ai/keys
+                            2. Preencha `GROQ_API_KEY` ou `OPENROUTER_API_KEY` no arquivo `.env`
                             3. Reinicie a aplicação
                             """)
                     else:

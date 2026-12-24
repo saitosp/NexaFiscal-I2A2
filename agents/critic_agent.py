@@ -1,10 +1,9 @@
 """
 Critic Agent - Valida e analisa criticamente outputs antes de enviar ao usuário
 """
-import os
 import json
 from typing import Dict, Any
-from groq import Groq
+from utils.ai_client import get_optional_ai_client
 
 
 class CriticAgent:
@@ -14,16 +13,8 @@ class CriticAgent:
     """
     
     def __init__(self):
-        api_key = os.environ.get("GROQ_API_KEY")
-        self.is_available = bool(api_key)
-        
-        if not self.is_available:
-            print("⚠️ GROQ_API_KEY não configurada. Crítico funcionará em modo degradado.")
-            self.client = None
-            self.model = None
-        else:
-            self.client = Groq(api_key=api_key)
-            self.model = "meta-llama/llama-4-scout-17b-16e-instruct"
+        self.client = get_optional_ai_client("Crítico funcionará em modo degradado.")
+        self.is_available = self.client is not None
     
     def review_output(self, 
                      user_question: str,
@@ -43,14 +34,14 @@ class CriticAgent:
             Dict com análise crítica e recomendações
         """
         
-        # Fallback se Groq não disponível - aprova tudo em modo degradado
+        # Fallback se IA não disponível - aprova tudo em modo degradado
         if not self.is_available or not self.client:
             return {
                 "quality_score": 75,
                 "approved": True,
                 "strengths": ["Resposta gerada"],
                 "weaknesses": ["Modo degradado - revisão automática não disponível"],
-                "recommendations": ["Configure GROQ_API_KEY para análise crítica completa"],
+                "recommendations": ["Configure GROQ_API_KEY ou OPENROUTER_API_KEY para análise crítica completa"],
                 "confidence": 0.5,
                 "analysis": "Aprovado automaticamente em modo degradado"
             }
@@ -98,8 +89,7 @@ RESPOSTA DO AGENTE:
             context += f"\n\nDADOS ADICIONAIS:\n{json.dumps(agent_data, indent=2, ensure_ascii=False)[:500]}"
 
         try:
-            response = self.client.chat.completions.create(
-                model=self.model,
+            response = self.client.complete(
                 messages=[
                     {"role": "system", "content": system_prompt},
                     {"role": "user", "content": context}
@@ -108,7 +98,7 @@ RESPOSTA DO AGENTE:
                 max_tokens=600
             )
             
-            content = response.choices[0].message.content.strip()
+            content = response.text
             
             # Extrai JSON
             if "```json" in content:
@@ -175,8 +165,7 @@ ANÁLISE DO REVISOR:
 Melhore a resposta mantendo a acurácia mas aplicando as recomendações:"""
 
         try:
-            response = self.client.chat.completions.create(
-                model=self.model,
+            response = self.client.complete(
                 messages=[
                     {"role": "system", "content": system_prompt},
                     {"role": "user", "content": user_prompt}
@@ -185,7 +174,7 @@ Melhore a resposta mantendo a acurácia mas aplicando as recomendações:"""
                 max_tokens=1000
             )
             
-            improved = response.choices[0].message.content.strip()
+            improved = response.text
             return improved if improved else original_response
             
         except Exception as e:
