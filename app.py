@@ -7,12 +7,18 @@ import os
 import json
 import pandas as pd
 from datetime import datetime
+from dotenv import load_dotenv
+
+load_dotenv()
+
+from database.session import init_db
 from workflow_graph import process_invoice
 from services.document_service import DocumentService
 from pages.dashboard import render_dashboard
 from pages.batch_processing import render_batch_processing
 from pages.sefaz_integration import render_sefaz_integration
 from pages.chat import main as render_chat
+from utils.api_client import get_api_headers, get_api_url
 import shutil
 
 # Configuração da página
@@ -22,6 +28,15 @@ st.set_page_config(
     layout="wide",
     initial_sidebar_state="expanded"
 )
+
+
+@st.cache_resource
+def _ensure_database_ready() -> bool:
+    init_db()
+    return True
+
+
+_ensure_database_ready()
 
 # Inicializa session state
 if 'current_result' not in st.session_state:
@@ -526,7 +541,11 @@ elif page == "📚 Histórico":
                 with st.spinner("Deletando todos os documentos..."):
                     try:
                         import requests
-                        response = requests.delete("http://localhost:8000/api/documents")
+                        response = requests.delete(
+                            f"{get_api_url()}/api/documents",
+                            headers=get_api_headers(),
+                            timeout=30,
+                        )
                         
                         if response.status_code == 200:
                             result = response.json()

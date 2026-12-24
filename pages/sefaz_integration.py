@@ -10,12 +10,13 @@ import pandas as pd
 import os
 
 
-API_URL = os.getenv("NEXAFISCAL_API_URL", "http://localhost:8000")
+from utils.api_client import get_api_headers, get_api_url
+
+API_URL = get_api_url()
 
 
 def _api_headers() -> dict:
-    api_key = os.getenv("NEXAFISCAL_API_KEY", "").strip()
-    return {"X-API-Key": api_key} if api_key else {}
+    return get_api_headers()
 
 
 def render_sefaz_integration():
@@ -31,13 +32,12 @@ def render_sefaz_integration():
         ⚠️ **Chave de Criptografia Não Configurada**
         
         Para usar a integração SEFAZ, é necessário configurar a variável de ambiente 
-        `SEFAZ_CERT_MASTER_KEY` nos Secrets do Replit.
+        `SEFAZ_CERT_MASTER_KEY` no seu arquivo `.env` (ou nas variáveis de ambiente do servidor).
         
         **Passos:**
-        1. Vá em Tools → Secrets no Replit
-        2. Adicione uma nova secret: `SEFAZ_CERT_MASTER_KEY`
-        3. Use uma chave forte (mínimo 32 caracteres aleatórios)
-        4. Reinicie a aplicação
+        1. Abra o arquivo `.env` na raiz do projeto (baseado em `.env.example`)
+        2. Defina `SEFAZ_CERT_MASTER_KEY` com uma chave forte (mínimo 32 caracteres aleatórios)
+        3. Reinicie a aplicação (FastAPI e Streamlit)
         
         Esta chave é usada para criptografar os certificados digitais no banco de dados.
         """)

@@ -123,3 +123,61 @@ def test_brazilian_validators() -> None:
     assert validate_cnpj("11.222.333/0001-81") is True
     assert validate_cnpj("00.000.000/0000-00") is False
     assert validate_cpf("000.000.000-00") is False
+
+
+def test_sample_fictitious_xml_full_pipeline() -> None:
+    from agents.validation_agent import ValidationAgent
+
+    sample_path = Path("examples/nfe_exemplo_ficticio.xml")
+    assert sample_path.exists()
+
+    processed = process_xml(str(sample_path))
+    assert processed["success"] is True
+
+    state = {"filename": sample_path.name, "file_path": str(sample_path), "processed_data": processed}
+    state = ClassificationAgent().classify(state)
+    assert state["classification"]["document_type"] == "NFe"
+
+    state = ExtractionAgent().extract(state)
+    assert len(state["extracted_data"]["itens"]) == 2
+    assert state["extracted_data"]["totais"]["valor_total"] == 1000.0
+
+    state = ValidationAgent().validate(state)
+    assert state["validation"]["is_valid"] is True
+    assert state["validation"]["errors"] == []
+
+
+def test_api_client_headers_and_url(monkeypatch) -> None:
+    from utils.api_client import get_api_headers, get_api_url
+
+    monkeypatch.setenv("NEXAFISCAL_API_URL", "http://127.0.0.1:8000/")
+    monkeypatch.setenv("NEXAFISCAL_API_KEY", "chave-teste-local")
+    assert get_api_url() == "http://127.0.0.1:8000"
+    assert get_api_headers() == {"X-API-Key": "chave-teste-local"}
+
+
+def test_fastapi_endpoints_require_and_accept_api_key(monkeypatch) -> None:
+    from fastapi.testclient import TestClient
+    from api.main import app
+    from utils.api_client import get_api_headers
+
+    monkeypatch.setenv("NEXAFISCAL_API_KEY", "chave-teste-integracao-123456")
+
+    with TestClient(app) as client:
+        # Sem chave -> 401
+        assert client.get("/api/documents").status_code == 401
+        assert client.get("/api/batches").status_code == 401
+        assert client.post("/api/chat/session", json={"user_id": "test", "title": "T"}).status_code == 401
+
+        # Com header gerado pelo helper compartilhado -> 200
+        headers = get_api_headers()
+        assert client.get("/api/documents", headers=headers).status_code == 200
+        assert client.get("/api/batches", headers=headers).status_code == 200
+        chat_res = client.post(
+            "/api/chat/session",
+            json={"user_id": "test", "title": "Sessao Teste"},
+            headers=headers,
+        )
+        assert chat_res.status_code == 200
+        assert "session_id" in chat_res.json()
+

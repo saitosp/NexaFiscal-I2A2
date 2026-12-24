@@ -6,7 +6,9 @@ import requests
 import os
 from datetime import datetime
 
-API_BASE_URL = "http://localhost:8000"
+from utils.api_client import get_api_headers, get_api_url
+
+API_BASE_URL = get_api_url()
 
 
 def init_session_state():
@@ -24,10 +26,12 @@ def create_chat_session():
     try:
         response = requests.post(
             f"{API_BASE_URL}/api/chat/session",
+            headers=get_api_headers(),
             json={
                 "user_id": "default",
                 "title": f"Chat {datetime.now().strftime('%d/%m %H:%M')}"
-            }
+            },
+            timeout=15,
         )
         
         if response.status_code == 200:
@@ -56,6 +60,7 @@ def send_message(session_id, message, file_path=None, filename=None):
         
         response = requests.post(
             f"{API_BASE_URL}/api/chat/message",
+            headers=get_api_headers(),
             json=payload,
             timeout=60
         )
