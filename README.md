@@ -283,20 +283,31 @@ DATABASE_URL="sqlite:///:memory:" pytest -v
 # $env:DATABASE_URL="sqlite:///:memory:"; pytest -v
 ```
 
-### **6. Testes Pendentes: PDF e Imagem**
+### **6. Testes de PDF e Imagem: Resultados e Pendências**
 
-> ⚠️ O processamento de PDF e imagem está implementado, mas **ainda não foi validado de ponta a ponta com um serviço de IA real**. Os testes automatizados cobrem falhas de OCR, notas longas e a escolha do serviço, com a IA simulada.
+Os testes automatizados cobrem falhas de OCR, notas longas e a escolha do serviço, com a IA simulada. Além deles, as notas fictícias de `examples/` foram processadas de ponta a ponta com a IA real da **Groq** (`qwen/qwen3.8-27b`) em 24/12/2026:
+
+| Arquivo | Execuções | Campos corretos |
+|---|---|---|
+| `nota_exemplo_ficticia.pdf` | 4 | 16 de 16 em todas |
+| `nota_exemplo_ficticia.jpg` (inclinada e com ruído) | 1 | 16 de 16 |
+
+Campos conferidos: tipo do documento, emitente, destinatário, CNPJs, chave de acesso, número, série, data, itens, impostos e total.
+
+> ⚠️ São notas simples, de uma coluna; o resultado não garante o mesmo acerto em um DANFE real. No plano gratuito da Groq, uma nota pode levar cerca de 30 segundos por causa do limite de tokens por minuto.
 
 **Pré-requisitos para testar:**
 - `GROQ_API_KEY` ou `OPENROUTER_API_KEY` preenchida no `.env` (classificação e extração por IA).
 - Tesseract OCR com o idioma português (`por`), para imagens e PDFs escaneados. No Debian/Ubuntu: `sudo apt install tesseract-ocr tesseract-ocr-por`.
 - Poppler *(opcional)*: usado apenas como alternativa quando os outros métodos de leitura de PDF falham.
 
-**O que falta testar:**
+**Situação dos testes:**
 - [x] Leitura de PDF com texto, PDF escaneado, PDF de 2 páginas e imagens JPG/PNG (teste manual com notas fictícias, sem IA)
 - [x] Mensagens de erro sem chave de IA e sem Tesseract ou o idioma `por`
 - [x] Arquivos fictícios de PDF e imagem em `examples/`
-- [ ] Classificação e extração com a IA real (Groq e OpenRouter)
+- [x] Classificação e extração com a IA real da Groq
+- [ ] Classificação e extração com a IA real do OpenRouter
+- [ ] Chat com IA real
 - [ ] DANFE com layout completo, em tabelas e letras pequenas
 - [ ] PDF acima do limite de 50 páginas lidas
 
